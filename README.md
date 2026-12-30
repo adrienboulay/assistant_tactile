@@ -29,8 +29,8 @@ Zéro cloud, zéro compte, zéro abonnement, aucune application à télécharger
 
 Prérequis : Python 3.10+ ([python.org](https://www.python.org/downloads/)). L'installateur ouvre la page de téléchargement s'il manque.
 
-1. Double-clic sur **`installer.bat`**, accepte la fenêtre Windows (pare-feu limité au réseau local uniquement).
-   - Crée `.venv`, installe `requirements.txt`, configure le pare-feu (TCP `8765` + UDP `5353` mDNS), ajoute le démarrage automatique et crée l'icône **Assistant tactile** sur le Bureau.
+1. Double-clic sur **`installer.bat`**, accepte la fenêtre Windows (pare-feu limité au réseau local et à Tailscale uniquement).
+   - Crée `.venv`, installe `requirements.txt`, configure le pare-feu (TCP `8765` pour `LocalSubnet` + `100.64.0.0/10`, UDP `5353` mDNS pour `LocalSubnet`), ajoute le démarrage automatique et crée l'icône **Assistant tactile** sur le Bureau.
 2. Sur l'iPhone : scanne le QR code de la page **« Connecter mon téléphone »** qui s'ouvre, puis dans Safari : **Partager › « Sur l'écran d'accueil »**.
 3. Touche l'icône **Assistant** : elle retrouve ton PC automatiquement.
 
@@ -75,10 +75,22 @@ Le terminal affiche le QR code, le nom fixe `.local` et les adresses IP de secou
 
 ## Comment ça se connecte tout seul
 
+### Connexion partout avec Tailscale (Recommandé)
+
+1. Installe l'application gratuite **[Tailscale](https://tailscale.com/download)** sur ton PC et sur ton téléphone (même compte personnel gratuit).
+2. Active Tailscale sur les deux appareils et lance Assistant tactile.
+3. Le serveur **détecte automatiquement** ton nom MagicDNS (`<pc>.<tailnet>.ts.net`) ou ton IP Tailscale (`100.x.y.z`), l'affiche en **QR prioritaire** dans le terminal et sur `/connexion`, et exclut cette IP de l'annonce mDNS `.local`.
+4. Scanne ce QR **une seule fois**, puis ajoute l'app à l'écran d'accueil :
+   - PC sur **Eduroam / Wi-Fi public** + iPhone en **4G/5G** ? Ça se connecte en direct, sans partage de connexion.
+   - Même **Wi-Fi à la maison** ? Tailscale négocie automatiquement le chemin local (faible latence).
+   - Si une adresse tombe (changement de réseau), le téléphone bascule immédiatement vers l'autre (Tailscale ↔ LAN).
+
+### Sans Tailscale (réseau local / partage de connexion)
+
 - Le PC s'annonce sous un **nom fixe** `<nom-du-pc>-tactile.local` (Bonjour / mDNS, natif sur iPhone) et conserve un **jeton fixe** dans `config.local.json`.
 - Téléphone et PC doivent partager un réseau : **même Wi-Fi**, ou PC connecté au **partage de connexion de l'iPhone**.
 - Si le PC change de réseau, l'iPhone bascule automatiquement sur les autres adresses connues (et la page `/api/where` fournit directement l'IP courante pour éviter les délais de résolution `.local`).
-- **Sécurité** : le jeton protège toutes les routes sensibles (`/ws`, `/api/image`, `/api/clientlog`), la page `/connexion` et `/api/pairing` ne sont accessibles qu'en local (`127.0.0.1` / `::1`), et le pare-feu Windows n'autorise que `LocalSubnet`.
+- **Sécurité** : le jeton protège toutes les routes sensibles (`/ws`, `/api/image`, `/api/clientlog`), la page `/connexion` et `/api/pairing` ne sont accessibles qu'en local (`127.0.0.1` / `::1`), et le pare-feu Windows n'autorise que `LocalSubnet` et Tailscale (`100.64.0.0/10`).
 
 ### Partage de connexion iPhone (fac, train, Wi-Fi public…)
 

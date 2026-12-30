@@ -19,6 +19,7 @@ let token = urlToken || store.get("at.token", "");
 const handlers = new Map();
 let ws = null;
 let retryDelay = 500;
+let retryTimer = 0;
 let unauthorized = false;
 let pingId = 0;
 const pingSent = new Map();
@@ -90,6 +91,7 @@ function showOffline(show) {
 
 function connect() {
   if (unauthorized) return;
+  if (retryTimer) { clearTimeout(retryTimer); retryTimer = 0; }
   const host = hosts[hostIndex] || location.host;
   const proto = location.protocol === "https:" ? "wss" : "ws";
   const sock = new WebSocket(`${proto}://${host}/ws?k=${encodeURIComponent(token)}`);
@@ -99,9 +101,10 @@ function connect() {
   // essayer la suivante. Un nom « .local » peut mettre plusieurs secondes à être trouvé par
   // l'iPhone : on lui laisse plus de temps.
   const limit = host.includes(".local") ? 10000 : 4000;
-  setTimeout(() => { if (sock.readyState === WebSocket.CONNECTING) sock.close(); }, limit);
+  setTimeout(() => { if (sock === ws && sock.readyState === WebSocket.CONNECTING) sock.close(); }, limit);
 
   sock.onopen = () => {
+    if (sock !== ws) { sock.close(); return; }
     if (failures) report(`WebSocket connecté vers ${host} après ${failures} échec(s)`);
     retryDelay = 500;
     failures = 0;
@@ -113,6 +116,7 @@ function connect() {
     emit("open", {});
   };
   sock.onmessage = (ev) => {
+    if (sock !== ws) return;
     let msg;
     try { msg = JSON.parse(ev.data); } catch (_) { return; }
     if (msg.t === "pong" && pingSent.has(msg.id)) {
@@ -125,7 +129,8 @@ function connect() {
     if (typeof msg.t === "string") emit(msg.t, msg);
   };
   sock.onclose = (ev) => {
-    if (ws === sock) ws = null;
+    if (sock !== ws) return; // ancien socket déjà remplacé
+    ws = null;
     if (ev.code === 4401) {
       unauthorized = true;
       setStatus("unauthorized", "Non autorisé — rouvre le lien depuis la page « Connecter mon téléphone » du PC");
@@ -133,15 +138,15 @@ function connect() {
     }
     failures++;
     if (failures <= 6) report(`WebSocket échoue vers ${host} (code ${ev.code}, essai ${failures}, adresses connues : ${hosts.join(", ")})`);
-    // Après 2 échecs sur une adresse, on passe à la suivante (autre réseau du PC).
-    if (failures % 2 === 0 && hosts.length > 1) hostIndex = (hostIndex + 1) % hosts.length;
+    // Basculement immédiat vers l'adresse suivante (ex. LAN ↔ Tailscale).
+    if (hosts.length > 1) hostIndex = (hostIndex + 1) % hosts.length;
     if (failures >= Math.max(4, hosts.length * 2)) {
       showOffline(true);
       setStatus("offline", "PC introuvable — nouvel essai…");
     } else {
       setStatus("offline", "Déconnecté — reconnexion…");
     }
-    setTimeout(connect, retryDelay);
+    retryTimer = setTimeout(() => { retryTimer = 0; connect(); }, retryDelay);
     retryDelay = Math.min(retryDelay * 2, 3000);
   };
 }

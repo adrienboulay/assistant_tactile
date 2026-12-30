@@ -65,26 +65,35 @@ def create_app(token: str, backend: InputBackend, config: Config, port: int,
                announce: bool = True, show_banner: bool = True) -> FastAPI:
     hub = Hub(backend, config)
     announcer = Announcer(network.local_name(), port) if announce else None
-    state = {"local_host": None, "addresses": []}
+    state = {"local_host": None, "tailscale_host": None, "addresses": []}
 
-    async def refresh_network(ips: list[str], first: bool) -> None:
+    async def refresh_network(ips: list[str], first: bool, ts_host: str | None = None) -> None:
         state["addresses"] = network.addresses(ips)  # d'abord : /api/where doit répondre tout de suite
-        ok = await announcer.start(ips) if announcer else False
+        state["tailscale_host"] = ts_host
+        lan_ips = [ip for ip in ips if not network.is_tailscale(ip)]
+        if announcer:
+            ok = await announcer.start(lan_ips) if lan_ips else (await announcer.stop() or False)
+        else:
+            ok = False
         state["local_host"] = announcer.hostname if ok else None
         if show_banner:
             banner.print_banner(port, token, state["local_host"], state["addresses"],
-                                title="Assistant tactile" if first else "Nouveau réseau détecté")
-        await hub.set_addresses(banner.addresses_for_phone(port, state["local_host"], state["addresses"]))
+                                title="Assistant tactile" if first else "Nouveau réseau détecté",
+                                tailscale_host=ts_host)
+        await hub.set_addresses(banner.addresses_for_phone(
+            port, state["local_host"], state["addresses"], tailscale_host=ts_host))
 
     async def watch_network() -> None:
-        """Suit les changements de réseau (box ↔ partage de connexion iPhone…)."""
+        """Suit les changements de réseau (box ↔ partage de connexion iPhone ↔ Tailscale…)."""
         last = None
         while True:
             try:
-                ips = await asyncio.to_thread(network.all_ips)
-                if ips != last:
-                    await refresh_network(ips, first=last is None)
-                    last = ips
+                ips, ts = await asyncio.to_thread(network.network_snapshot)
+                ts_host = network.tailscale_host(ips, ts)
+                key = (tuple(ips), ts_host)
+                if key != last:
+                    await refresh_network(ips, first=last is None, ts_host=ts_host)
+                    last = key
             except Exception:
                 log.exception("Erreur de suivi du réseau")
             await asyncio.sleep(NETWORK_POLL)
@@ -172,12 +181,17 @@ def create_app(token: str, backend: InputBackend, config: Config, port: int,
     async def pairing(request: Request) -> JSONResponse:
         if not is_local(request):
             return JSONResponse({"error": "Page disponible uniquement sur le PC"}, status_code=403)
+        ts_host = state["tailscale_host"]
         local_host = state["local_host"]
-        main = banner.phone_url(local_host, port, token) if local_host else None
+        ts_url = banner.phone_url(ts_host, port, token) if ts_host else None
+        local_url = banner.phone_url(local_host, port, token) if local_host else None
+        main = ts_url or local_url
         ips = [{"label": a["label"], "url": banner.phone_url(a["ip"], port, token)} for a in state["addresses"]]
         first = main or (ips[0]["url"] if ips else None)
         return JSONResponse({
             "main_url": main,
+            "local_url": local_url if local_url != main else None,
+            "tailscale": bool(ts_url),
             "ips": ips,
             "qr_main": _qr_svg(first) if first else None,
             "qr_ips": [_qr_svg(i["url"]) for i in ips],
