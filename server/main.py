@@ -65,6 +65,7 @@ def main() -> None:
                         help="Lancement discret (démarrage de Windows) : pas de console, journal dans un fichier")
     parser.add_argument("--open", action="store_true", help="Ouvre la page « Connecter mon téléphone »")
     parser.add_argument("--no-announce", action="store_true", help="Pas d'annonce du nom .local (tests)")
+    parser.add_argument("--no-tray", action="store_true", help="Pas d'icône dans la zone de notification")
     args = parser.parse_args()
 
     if port_in_use(args.host, args.port):
@@ -106,6 +107,9 @@ def main() -> None:
                      announce=not args.no_announce, show_banner=not args.background)
     if args.open:
         open_page_later(args.port)
+    if args.background and not args.no_tray and sys.platform == "win32":
+        from .tray import start_tray
+        start_tray(args.port)
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning", ws_ping_interval=10,
                 log_config=None if args.background else uvicorn.config.LOGGING_CONFIG)
 

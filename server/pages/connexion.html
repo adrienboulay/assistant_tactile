@@ -3,79 +3,195 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Connecter mon téléphone</title>
+  <title>Assistant tactile — Console locale</title>
   <style>
-    :root { --bg: #f6f7f9; --card: #fff; --text: #16191d; --muted: #5f6b7a; --accent: #2459c2; --ok: #187a42; --ok-bg: #e7f6ed; --border: #e2e6eb; }
+    :root { --bg: #f6f7f9; --card: #fff; --text: #16191d; --muted: #5f6b7a; --accent: #2459c2; --ok: #187a42; --ok-bg: #e7f6ed; --warn: #9a5b00; --warn-bg: #fff4df; --err: #b42318; --border: #e2e6eb; }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #111418; --card: #1b2027; --text: #e8ecf1; --muted: #8a95a3; --accent: #4c8dff; --ok: #3ccf7c; --ok-bg: #152b20; --border: #2e3640; }
+      :root { --bg: #111418; --card: #1b2027; --text: #e8ecf1; --muted: #8a95a3; --accent: #4c8dff; --ok: #3ccf7c; --ok-bg: #152b20; --warn: #f2b33d; --warn-bg: #2c2412; --err: #ff6b6b; --border: #2e3640; }
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
-    main { max-width: 860px; margin: 0 auto; padding: 32px 20px; }
-    h1 { font-size: 26px; margin: 0 0 4px; }
-    .sub { color: var(--muted); margin: 0 0 24px; }
-    .ts-banner { margin: 0 0 18px; padding: 12px 16px; border-radius: 12px; background: var(--ok-bg); color: var(--ok); font-weight: 500; border: 1px solid var(--border); }
-    .card { display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: start;
-            background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
-    @media (max-width: 680px) { .card { grid-template-columns: 1fr; } }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+    main { max-width: 900px; margin: 0 auto; padding: 28px 20px 60px; }
+    h1 { font-size: 25px; margin: 0 0 4px; }
+    h2 { font-size: 18px; margin: 0 0 12px; }
+    .sub { color: var(--muted); margin: 0 0 18px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tab { padding: 9px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
+    .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .banner { margin: 0 0 16px; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--border); font-weight: 500; }
+    .banner.ok { background: var(--ok-bg); color: var(--ok); }
+    .banner.warn { background: var(--warn-bg); color: var(--warn); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px; margin-bottom: 16px; }
+    .pair-grid { display: grid; grid-template-columns: 280px 1fr; gap: 24px; align-items: start; }
+    @media (max-width: 680px) { .pair-grid { grid-template-columns: 1fr; } }
     .qr { background: #fff; color: #16191d; border-radius: 12px; padding: 12px; }
     .qr svg { width: 100%; height: auto; display: block; }
-    ol { margin: 0; padding-left: 22px; }
-    li { margin-bottom: 12px; }
+    ol { margin: 0 0 14px; padding-left: 20px; }
+    li { margin-bottom: 8px; }
     code { font-size: 13px; word-break: break-all; background: var(--bg); padding: 2px 6px; border-radius: 6px; }
-    .status { margin-top: 20px; padding: 10px 14px; border-radius: 10px; background: var(--bg); color: var(--muted); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .btn { padding: 8px 13px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .btn.danger { color: var(--err); border-color: var(--err); background: transparent; }
+    .status { margin: 14px 0 10px; padding: 10px 14px; border-radius: 10px; background: var(--bg); color: var(--muted); }
     .status.ok { color: var(--ok); font-weight: 600; }
-    details { margin-top: 24px; }
+    .clients { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-direction: column; gap: 6px; }
+    .clients li { padding: 6px 10px; background: var(--bg); border-radius: 8px; font-size: 13px; }
+    .note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+    details { margin-top: 16px; }
     summary { cursor: pointer; color: var(--accent); }
-    .note { color: var(--muted); font-size: 14px; margin-top: 10px; }
     .alt { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
-    .alt figure { margin: 0; width: 180px; }
+    .alt figure { margin: 0; width: 170px; }
     .alt svg { display: block; width: 100%; height: auto; background: #fff; border-radius: 10px; padding: 8px; }
     .alt figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
-    .err { color: #c0392b; }
+    .err { color: var(--err); }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; margin-bottom: 10px; }
+    input[type="text"], input[type="password"], select { padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; }
+    .launcher-row { display: grid; grid-template-columns: 1fr 110px 1.6fr auto; gap: 8px; margin-bottom: 8px; align-items: center; }
+    @media (max-width: 680px) { .launcher-row { grid-template-columns: 1fr; } }
+    .shortcut-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 8px; margin-bottom: 12px; }
+    .chk { flex-direction: row; align-items: center; gap: 8px; margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); cursor: pointer; }
+    .msg { font-size: 13px; color: var(--ok); margin-left: 8px; }
   </style>
 </head>
 <body>
 <main>
-  <h1>Connecter mon téléphone</h1>
-  <p class="sub">À faire une seule fois. Ensuite, l'icône sur l'iPhone retrouve ce PC toute seule.</p>
-  <p class="ts-banner" id="ts-banner" hidden>Tailscale détecté : cette adresse fonctionne partout (Wi-Fi, fac, 4G), plus jamais besoin de scanner.</p>
+  <h1>Assistant tactile</h1>
+  <p class="sub">Console locale (accessible uniquement depuis ce PC).</p>
 
-  <div class="card">
-    <div class="qr" id="qr">Chargement…</div>
-    <div>
-      <ol>
-        <li>Ouvre l'<strong>appareil photo</strong> de l'iPhone, vise ce QR code et touche le lien.</li>
-        <li>Dans Safari, touche le bouton <strong>Partager</strong> (carré avec une flèche),
-            puis <strong>« Sur l'écran d'accueil »</strong>.</li>
-        <li>C'est fini : touche l'icône <strong>Assistant tactile</strong> pour te connecter, à chaque fois.</li>
-      </ol>
-      <p>Adresse : <code id="url">…</code></p>
-      <p class="note" id="local-note" hidden>Secours réseau local : <code id="local-url"></code></p>
-      <div class="status" id="status">En attente du téléphone…</div>
+  <nav class="tabs">
+    <button class="tab active" data-tab="pair">Connexion</button>
+    <button class="tab" data-tab="custom">Lanceurs &amp; Raccourcis</button>
+    <button class="tab" data-tab="ai">IA (BYOK)</button>
+  </nav>
+
+  <!-- ===== Onglet Connexion ===== -->
+  <section id="tab-pair">
+    <p class="banner ok" id="ts-banner" hidden>Tailscale détecté : cette adresse fonctionne partout (Wi-Fi, fac, 4G), plus jamais besoin de scanner.</p>
+    <p class="banner warn" id="weak-banner" hidden>Jeton actuel faible (&lt; 8 caractères). Clique sur « Régénérer le jeton » ci-dessous pour sécuriser l'accès.</p>
+
+    <div class="card pair-grid">
+      <div class="qr" id="qr">Chargement…</div>
+      <div>
+        <ol>
+          <li>Ouvre l'<strong>appareil photo</strong> du téléphone, vise ce QR code et touche le lien.</li>
+          <li>Dans Safari : <strong>Partager › « Sur l'écran d'accueil »</strong>.</li>
+          <li>Touche ensuite l'icône <strong>Assistant tactile</strong> pour te connecter.</li>
+        </ol>
+        <p>Adresse : <code id="url">…</code></p>
+        <p class="note" id="local-note" hidden>Secours réseau local : <code id="local-url"></code></p>
+        <div class="status" id="status">En attente du téléphone…</div>
+        <ul class="clients" id="clients"></ul>
+        <div class="row">
+          <button class="btn" id="btn-disconnect" hidden>Déconnecter tout</button>
+          <button class="btn danger" id="btn-regen">Régénérer le jeton</button>
+        </div>
+      </div>
     </div>
-  </div>
 
-  <details id="ts-hint" hidden>
-    <summary>Utiliser en amphi, train ou 4G ?</summary>
-    <p class="note">Installe <strong>Tailscale</strong> (gratuit) sur le PC et l'iPhone : la page affichera automatiquement l'adresse universelle, valable même si les appareils ne sont pas sur le même réseau.</p>
-  </details>
+    <details id="ts-hint" hidden>
+      <summary>Utiliser en amphi, train ou 4G ?</summary>
+      <p class="note">Installe <strong>Tailscale</strong> (gratuit) sur le PC et le téléphone : la page affichera automatiquement l'adresse universelle, valable même sans réseau commun.</p>
+    </details>
 
-  <details id="fallback" hidden>
-    <summary>Le lien ne s'ouvre pas sur l'iPhone ?</summary>
-    <p>Utilise l'adresse IP du réseau actuel (ou Tailscale s'il est actif) :</p>
-    <div class="alt" id="alt"></div>
-  </details>
+    <details id="fallback" hidden>
+      <summary>Le lien ne s'ouvre pas sur le téléphone ?</summary>
+      <p class="note">Utilise l'adresse IP du réseau actuel (ou Tailscale s'il est actif) :</p>
+      <div class="alt" id="alt"></div>
+    </details>
+  </section>
+
+  <!-- ===== Onglet Lanceurs & Raccourcis ===== -->
+  <section id="tab-custom" hidden>
+    <div class="card">
+      <h2>Lanceurs</h2>
+      <p class="note" style="margin-bottom:12px;">Le téléphone ne voit que les libellés : il ne peut ouvrir que les entrées listées ici.</p>
+      <div id="launchers-list"></div>
+      <div class="row" style="margin-top:8px;">
+        <button class="btn" id="btn-add-launcher">+ Ajouter un lanceur</button>
+        <button class="btn primary" id="btn-save-launchers">Enregistrer</button>
+        <span class="msg" id="launchers-msg"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Boutons rapides du Pad</h2>
+      <p class="note" style="margin-bottom:12px;">Choisis jusqu'à 12 raccourcis affichés sous le trackpad.</p>
+      <div class="shortcut-grid" id="shortcuts-grid"></div>
+      <div class="row">
+        <button class="btn primary" id="btn-save-shortcuts">Enregistrer</button>
+        <span class="msg" id="shortcuts-msg"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Onglet IA BYOK ===== -->
+  <section id="tab-ai" hidden>
+    <div class="card">
+      <h2>Transcription manuscrite &amp; schémas (BYOK)</h2>
+      <p class="note" style="margin-bottom:14px;">Fournis ta propre clé API (ou une URL Ollama locale compatible OpenAI). La clé reste strictement dans <code>config.local.json</code> sur ce PC et n'est jamais envoyée au téléphone.</p>
+      <label>Fournisseur
+        <select id="ai-provider">
+          <option value="gemini">Google Gemini</option>
+          <option value="openai">OpenAI (ou compatible : Ollama, OpenRouter, Groq…)</option>
+          <option value="anthropic">Anthropic Claude</option>
+        </select>
+      </label>
+      <label>Modèle (optionnel — défaut automatique selon le fournisseur)
+        <input type="text" id="ai-model" placeholder="ex. gemini-2.5-flash, gpt-4o-mini, claude-3-5-sonnet-latest">
+      </label>
+      <label>URL de base personnalisée (optionnel, ex. Ollama)
+        <input type="text" id="ai-base-url" placeholder="ex. http://localhost:11434/v1">
+      </label>
+      <label>Clé API (<span id="ai-key-state">non définie</span>)
+        <input type="password" id="ai-key" placeholder="Laisser vide pour conserver la clé existante" autocomplete="off">
+      </label>
+      <div class="row">
+        <button class="btn primary" id="btn-save-ai">Enregistrer la configuration IA</button>
+        <button class="btn danger" id="btn-clear-ai-key">Supprimer la clé</button>
+        <span class="msg" id="ai-msg"></span>
+      </div>
+    </div>
+  </section>
 </main>
 <script>
-  // Les QR sont des SVG générés par le serveur local à partir de ses propres données.
-  async function load() {
+  const SC_LABELS = {
+    copy: "Copier", paste: "Coller", undo: "Annuler", redo: "Rétablir",
+    screenshot: "Capture", save: "Sauver", find: "Chercher",
+    close_tab: "Fermer onglet", reopen_tab: "Rouvrir onglet", select_all: "Tout sélectionner",
+    alt_tab: "Alt+Tab", desktop: "Bureau", task_view: "Vue tâches",
+    vol_up: "Volume +", vol_down: "Volume −", vol_mute: "Muet", media_play_pause: "Lecture / Pause",
+  };
+  let launchersState = [];
+  let shortcutsAvailable = [];
+  let shortcutsSelected = [];
+
+  // Navigation onglets
+  document.querySelectorAll(".tab").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === b));
+      ["pair", "custom", "ai"].forEach((id) => {
+        document.getElementById(`tab-${id}`).hidden = id !== b.dataset.tab;
+      });
+      if (b.dataset.tab !== "pair") loadSettings();
+    });
+  });
+
+  function flash(id, text) {
+    const el = document.getElementById(id);
+    el.textContent = text;
+    setTimeout(() => { el.textContent = ""; }, 2200);
+  }
+
+  async function loadPairing() {
     try {
       const res = await fetch("/api/pairing", { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || res.status);
       document.getElementById("ts-banner").hidden = !data.tailscale;
       document.getElementById("ts-hint").hidden = !!data.tailscale;
+      document.getElementById("weak-banner").hidden = !data.weak_token;
       document.getElementById("local-note").hidden = !data.local_url;
       if (data.local_url) document.getElementById("local-url").textContent = data.local_url;
       document.getElementById("qr").innerHTML = data.qr_main || "<p class='err'>Aucun réseau détecté.</p>";
@@ -92,14 +208,141 @@
       });
       document.getElementById("fallback").hidden = !data.main_url || data.ips.length === 0;
       const st = document.getElementById("status");
-      st.textContent = data.connected ? "✓ Téléphone connecté" : "En attente du téléphone…";
+      st.textContent = data.connected ? `✓ ${data.connected} appareil(s) connecté(s)` : "En attente du téléphone…";
       st.classList.toggle("ok", !!data.connected);
+      const cl = document.getElementById("clients");
+      cl.replaceChildren(...(data.clients || []).map((c) => {
+        const li = document.createElement("li");
+        li.textContent = c;
+        return li;
+      }));
+      document.getElementById("btn-disconnect").hidden = !data.connected;
     } catch (e) {
       document.getElementById("status").textContent = "Serveur injoignable : relance « Assistant tactile ».";
     }
   }
-  load();
-  setInterval(load, 2000);
+
+  document.getElementById("btn-disconnect").addEventListener("click", async () => {
+    await fetch("/api/clients/disconnect", { method: "POST" });
+    loadPairing();
+  });
+  document.getElementById("btn-regen").addEventListener("click", async () => {
+    if (!confirm("Régénérer le jeton ? Les appareils déjà connectés devront rescanner le nouveau QR.")) return;
+    await fetch("/api/token/regenerate", { method: "POST" });
+    loadPairing();
+  });
+
+  function renderLaunchersEditor() {
+    const box = document.getElementById("launchers-list");
+    box.replaceChildren(...launchersState.map((item, idx) => {
+      const row = document.createElement("div");
+      row.className = "launcher-row";
+      const inLabel = document.createElement("input");
+      inLabel.type = "text"; inLabel.placeholder = "Libellé"; inLabel.value = item.label || "";
+      inLabel.addEventListener("input", () => { item.label = inLabel.value; });
+      const sel = document.createElement("select");
+      [["app", "App"], ["folder", "Dossier"], ["url", "URL"]].forEach(([v, t]) => {
+        const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o);
+      });
+      sel.value = item.kind || "app";
+      sel.addEventListener("change", () => { item.kind = sel.value; });
+      const inTarget = document.createElement("input");
+      inTarget.type = "text"; inTarget.placeholder = "Chemin ou https://…"; inTarget.value = item.target || "";
+      inTarget.addEventListener("input", () => { item.target = inTarget.value; });
+      const del = document.createElement("button");
+      del.className = "btn danger"; del.textContent = "Suppr.";
+      del.addEventListener("click", () => { launchersState.splice(idx, 1); renderLaunchersEditor(); });
+      row.append(inLabel, sel, inTarget, del);
+      return row;
+    }));
+  }
+
+  function renderShortcutsEditor() {
+    const grid = document.getElementById("shortcuts-grid");
+    grid.replaceChildren(...shortcutsAvailable.map((name) => {
+      const lbl = document.createElement("label");
+      lbl.className = "chk";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.checked = shortcutsSelected.includes(name);
+      chk.addEventListener("change", () => {
+        if (chk.checked) {
+          if (!shortcutsSelected.includes(name)) shortcutsSelected.push(name);
+        } else {
+          shortcutsSelected = shortcutsSelected.filter((s) => s !== name);
+        }
+      });
+      lbl.append(chk, document.createTextNode(SC_LABELS[name] || name));
+      return lbl;
+    }));
+  }
+
+  async function loadSettings() {
+    const res = await fetch("/api/settings", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    launchersState = (data.launchers || []).map((l) => ({ ...l }));
+    shortcutsAvailable = data.available_shortcuts || [];
+    shortcutsSelected = [...(data.shortcuts || [])];
+    renderLaunchersEditor();
+    renderShortcutsEditor();
+    const ai = data.ai || {};
+    document.getElementById("ai-provider").value = ai.provider || "gemini";
+    document.getElementById("ai-model").value = ai.model || "";
+    document.getElementById("ai-base-url").value = ai.base_url || "";
+    document.getElementById("ai-key").value = "";
+    document.getElementById("ai-key-state").textContent = ai.has_api_key ? "enregistrée" : "non définie";
+  }
+
+  document.getElementById("btn-add-launcher").addEventListener("click", () => {
+    launchersState.push({ id: `l_${Date.now()}`, label: "", kind: "app", target: "" });
+    renderLaunchersEditor();
+  });
+  document.getElementById("btn-save-launchers").addEventListener("click", async () => {
+    const res = await fetch("/api/launchers", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: launchersState }),
+    });
+    if (res.ok) { const d = await res.json(); launchersState = d.items; renderLaunchersEditor(); flash("launchers-msg", "Enregistré !"); }
+  });
+  document.getElementById("btn-save-shortcuts").addEventListener("click", async () => {
+    const res = await fetch("/api/shortcuts", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: shortcutsSelected }),
+    });
+    if (res.ok) { const d = await res.json(); shortcutsSelected = d.items; renderShortcutsEditor(); flash("shortcuts-msg", "Enregistré !"); }
+  });
+  document.getElementById("btn-save-ai").addEventListener("click", async () => {
+    const payload = {
+      provider: document.getElementById("ai-provider").value,
+      model: document.getElementById("ai-model").value,
+      base_url: document.getElementById("ai-base-url").value,
+      api_key: document.getElementById("ai-key").value,
+    };
+    const res = await fetch("/api/ai/config", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      const d = await res.json();
+      document.getElementById("ai-key").value = "";
+      document.getElementById("ai-key-state").textContent = d.ai.has_api_key ? "enregistrée" : "non définie";
+      flash("ai-msg", "Enregistré !");
+    }
+  });
+  document.getElementById("btn-clear-ai-key").addEventListener("click", async () => {
+    const res = await fetch("/api/ai/config", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clear_key: true }),
+    });
+    if (res.ok) {
+      document.getElementById("ai-key-state").textContent = "non définie";
+      flash("ai-msg", "Clé supprimée.");
+    }
+  });
+
+  loadPairing();
+  setInterval(loadPairing, 2500);
 </script>
 </body>
 </html>

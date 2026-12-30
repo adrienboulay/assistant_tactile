@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import banner, images, network
-from .config import Config
+from .config import ALLOWED_PAD_SHORTCUTS, Config
 from .discovery import Announcer
 from .hub import Hub
 from .input_backend import InputBackend
@@ -255,6 +255,56 @@ def create_app(token: str, backend: InputBackend, config: Config, port: int,
         await hub.disconnect_all(code=CLOSE_UNAUTHORIZED)
         log.info("Jeton régénéré : toutes les sessions actives ont été déconnectées.")
         return JSONResponse({"ok": True, "token": new_tok})
+
+    @app.get("/api/settings")
+    async def get_local_settings(request: Request) -> JSONResponse:
+        if not is_local(request):
+            return JSONResponse({"error": "Page disponible uniquement sur le PC"}, status_code=403)
+        return JSONResponse({
+            "launchers": config.launchers,
+            "shortcuts": config.shortcuts,
+            "available_shortcuts": list(ALLOWED_PAD_SHORTCUTS),
+            "ai": config.public_ai(),
+            "clients": [c.label for c in hub.connections],
+            "weak_token": is_weak_token(auth["token"]),
+        })
+
+    @app.post("/api/launchers")
+    async def update_launchers(request: Request) -> JSONResponse:
+        if not is_local(request):
+            return JSONResponse({"error": "Page disponible uniquement sur le PC"}, status_code=403)
+        try:
+            payload = await request.json()
+        except ValueError:
+            return JSONResponse({"ok": False, "error": "JSON invalide"}, status_code=400)
+        saved = config.set_launchers(payload.get("items") if isinstance(payload, dict) else payload)
+        await hub.broadcast_launchers()
+        return JSONResponse({"ok": True, "items": saved})
+
+    @app.post("/api/shortcuts")
+    async def update_shortcuts(request: Request) -> JSONResponse:
+        if not is_local(request):
+            return JSONResponse({"error": "Page disponible uniquement sur le PC"}, status_code=403)
+        try:
+            payload = await request.json()
+        except ValueError:
+            return JSONResponse({"ok": False, "error": "JSON invalide"}, status_code=400)
+        saved = config.set_shortcuts(payload.get("items") if isinstance(payload, dict) else payload)
+        await hub.broadcast_shortcuts()
+        return JSONResponse({"ok": True, "items": saved})
+
+    @app.post("/api/ai/config")
+    async def update_ai_config(request: Request) -> JSONResponse:
+        if not is_local(request):
+            return JSONResponse({"error": "Page disponible uniquement sur le PC"}, status_code=403)
+        try:
+            payload = await request.json()
+        except ValueError:
+            return JSONResponse({"ok": False, "error": "JSON invalide"}, status_code=400)
+        if not isinstance(payload, dict):
+            return JSONResponse({"ok": False, "error": "JSON invalide"}, status_code=400)
+        saved = config.set_ai(payload)
+        return JSONResponse({"ok": True, "ai": saved})
 
     # ---------- Transport WebSocket ----------
     @app.websocket("/ws")
