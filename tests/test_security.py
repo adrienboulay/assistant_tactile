@@ -73,6 +73,13 @@ def _fake_request(host="192.168.1.50", headers=None, query_params=None):
     return Req()
 
 
+def test_rate_limiter_max_tracked():
+    rl = RateLimiter(max_failures=3, window_s=60.0, block_s=60.0, max_tracked=3)
+    for i in range(10):
+        rl.record_failure(f"10.0.0.{i}", now=float(i))
+    assert len(rl._failures) <= 3
+
+
 def test_where_requires_token_and_regenerate_is_local(tmp_path):
     cfg = Config(tmp_path)
     cfg.token = "secret123456"
@@ -80,6 +87,7 @@ def test_where_requires_token_and_regenerate_is_local(tmp_path):
     app = create_app(cfg.token, FakeBackend(), cfg, 8765, announce=False, show_banner=False)
 
     where = _route_endpoint(app, "/api/where", "GET")
+    pairing = _route_endpoint(app, "/api/pairing", "GET")
     regen = _route_endpoint(app, "/api/token/regenerate", "POST")
 
     async def scenario():
@@ -89,6 +97,15 @@ def test_where_requires_token_and_regenerate_is_local(tmp_path):
         r_ok = await where(_fake_request(headers={"X-Token": "secret123456"}))
         assert r_ok.status_code == 200
         assert "ips" in json.loads(r_ok.body)
+
+        # Anti-CSRF / DNS rebinding : même depuis 127.0.0.1, un Origin/Host externe est refusé
+        r_csrf = await pairing(_fake_request(host="127.0.0.1", headers={"Origin": "https://evil.com"}))
+        assert r_csrf.status_code == 403
+        r_rebind = await pairing(_fake_request(host="127.0.0.1", headers={"Host": "evil.com:8765"}))
+        assert r_rebind.status_code == 403
+        r_local_origin = await pairing(_fake_request(host="127.0.0.1", headers={
+            "Host": "127.0.0.1:8765", "Origin": "http://127.0.0.1:8765"}))
+        assert r_local_origin.status_code == 200
 
         r_remote = await regen(_fake_request(host="192.168.1.50"))
         assert r_remote.status_code == 403

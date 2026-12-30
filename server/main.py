@@ -110,7 +110,8 @@ def main() -> None:
     if args.background and not args.no_tray and sys.platform == "win32":
         from .tray import start_tray
         start_tray(args.port)
-    uvicorn.run(app, host=args.host, port=args.port, log_level="warning", ws_ping_interval=10,
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning",
+                ws_ping_interval=10, ws_max_size=262144,
                 log_config=None if args.background else uvicorn.config.LOGGING_CONFIG)
 
 

@@ -19,12 +19,26 @@ def is_weak_token(token: str) -> bool:
 class RateLimiter:
     """Bloque temporairement une IP après trop d'échecs d'authentification dans une fenêtre glissante."""
 
-    def __init__(self, max_failures: int = 10, window_s: float = 60.0, block_s: float = 60.0) -> None:
+    def __init__(self, max_failures: int = 10, window_s: float = 60.0, block_s: float = 60.0,
+                 max_tracked: int = 500) -> None:
         self.max_failures = max_failures
         self.window_s = window_s
         self.block_s = block_s
+        self.max_tracked = max(1, max_tracked)
         self._failures: dict[str, deque[float]] = defaultdict(deque)
         self._blocked_until: dict[str, float] = {}
+
+    def _evict_if_needed(self, now: float) -> None:
+        for ip in [k for k, v in self._blocked_until.items() if now >= v]:
+            self._blocked_until.pop(ip, None)
+        for ip in list(self._failures.keys()):
+            self._prune(ip, now)
+        while len(self._failures) > self.max_tracked:
+            oldest_ip = next(iter(self._failures))
+            self._failures.pop(oldest_ip, None)
+        while len(self._blocked_until) > self.max_tracked:
+            oldest_ip = next(iter(self._blocked_until))
+            self._blocked_until.pop(oldest_ip, None)
 
     def _prune(self, ip: str, now: float) -> None:
         q = self._failures.get(ip)
@@ -58,7 +72,9 @@ class RateLimiter:
         if len(q) >= self.max_failures:
             self._blocked_until[ip] = now + self.block_s
             self._failures.pop(ip, None)
+            self._evict_if_needed(now)
             return True
+        self._evict_if_needed(now)
         return False
 
     def record_success(self, ip: str) -> None:

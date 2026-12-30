@@ -43,3 +43,15 @@ def test_transcribe_unconfigured_raises():
         ai.transcribe_image(b"png", "math", {})
     with pytest.raises(ai.AIError):
         ai.transcribe_image(b"png", "bad", {"api_key": "x"})
+    with pytest.raises(ai.AIError):
+        ai.transcribe_image(b"png", "math", {"provider": "openai", "base_url": "file:///etc/passwd", "api_key": "x"})
+
+
+def test_config_rejects_non_http_ai_base_url(tmp_path):
+    from server.config import Config
+
+    cfg = Config(tmp_path)
+    pub = cfg.set_ai({"provider": "openai", "base_url": "file:///etc/passwd"})
+    assert pub["base_url"] == ""
+    pub2 = cfg.set_ai({"provider": "openai", "base_url": "http://localhost:11434/v1"})
+    assert pub2["base_url"] == "http://localhost:11434/v1"

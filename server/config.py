@@ -81,6 +81,8 @@ def _valid_ai(raw) -> dict:
     for k in ("model", "base_url", "api_key"):
         v = raw.get(k)
         cfg[k] = v.strip() if isinstance(v, str) else ""
+    if cfg["base_url"] and not cfg["base_url"].startswith(("http://", "https://")):
+        cfg["base_url"] = ""
     return cfg
 
 

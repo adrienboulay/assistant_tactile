@@ -173,6 +173,9 @@ def transcribe_image(png_bytes: bytes, mode: str, ai_cfg: dict, timeout_s: float
     else:
         raise AIError(f"Fournisseur IA inconnu : {provider}")
 
+    if not url.startswith(("http://", "https://")):
+        raise AIError("URL du fournisseur IA non autorisée (http/https uniquement)")
+
     req = urllib.request.Request(
         url,
         data=json.dumps(body).encode("utf-8"),

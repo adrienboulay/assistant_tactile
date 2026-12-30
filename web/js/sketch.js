@@ -144,6 +144,7 @@ function rebuildCache() {
 }
 
 function redraw() {
+  if (!canvas.width || !canvas.height) return;
   const dpr = window.devicePixelRatio || 1;
   if (cacheDirty) rebuildCache();
   ctx.setTransform(1, 0, 0, 1, 0, 0);

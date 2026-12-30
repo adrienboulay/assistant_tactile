@@ -8,10 +8,11 @@ import secrets
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
+from urllib.parse import urlparse
+
 import qrcode
 import qrcode.image.svg
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -33,6 +34,12 @@ MAX_WS_MSG = 256 * 1024
 TOKEN_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 NETWORK_POLL = 3  # s
 LOCAL_CLIENTS = {"127.0.0.1", "::1"}
+LOCAL_HOSTNAMES = {"127.0.0.1", "localhost", "::1"}
+PHONE_CORS_PATHS = {
+    "/api/where", "/api/image", "/api/clientlog",
+    "/api/ai/status", "/api/ai/transcribe",
+    "/api/symbols/status", "/api/symbols/recognize",
+}
 
 log = logging.getLogger("assistant_tactile")
 
@@ -127,21 +134,32 @@ def create_app(token: str, backend: InputBackend, config: Config, port: int,
             await hub.clips.paster.flush()
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
-    # Le croquis peut être envoyé à une adresse de secours (IP) alors que la page vient du
-    # nom .local : on autorise ces envois croisés, toujours protégés par le jeton.
-    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"],
-                       allow_headers=["Content-Type", "X-Token"])
 
     @app.middleware("http")
     async def no_stale_files(request: Request, call_next):
+        path = request.url.path
+        is_cors_path = path in PHONE_CORS_PATHS
+        if is_cors_path and request.method == "OPTIONS":
+            resp = Response(status_code=204)
+            resp.headers["Access-Control-Allow-Origin"] = "*"
+            resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+            resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Token"
+            resp.headers["Cache-Control"] = "no-store"
+            return resp
         # Toujours revérifier les fichiers de la page (réponse 304 si inchangés) : après une
         # mise à jour, l'iPhone ne doit jamais mélanger une ancienne et une nouvelle version.
         response = await call_next(request)
         response.headers.setdefault("Cache-Control", "no-cache")
+        if is_cors_path:
+            # CORS autorisé UNIQUEMENT sur les routes téléphone authentifiées (jamais sur /api/pairing,
+            # /api/settings, /api/launchers, /api/token/regenerate… pour bloquer tout CSRF navigateur).
+            response.headers["Access-Control-Allow-Origin"] = "*"
+            response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+            response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Token"
         # Diagnostic : trace des demandes du téléphone (pas celles du PC lui-même).
         if request.client and request.client.host not in LOCAL_CLIENTS:
             log.info("[téléphone %s] %s %s → %s", request.client.host, request.method,
-                     request.url.path, response.status_code)
+                     path, response.status_code)
         return response
 
     def _client_host(conn) -> str:
@@ -160,8 +178,26 @@ def create_app(token: str, backend: InputBackend, config: Config, port: int,
         limiter.record_success(host)
         return None
 
+    def _host_only(raw_host: str) -> str:
+        parsed = urlparse(f"http://{raw_host.strip()}")
+        return (parsed.hostname or "").lower()
+
     def is_local(request: Request) -> bool:
-        return bool(request.client) and request.client.host in LOCAL_CLIENTS
+        if not request.client or request.client.host not in LOCAL_CLIENTS:
+            return False
+        # Anti DNS-rebinding : vérifier le header Host s'il est présent.
+        host_hdr = request.headers.get("host")
+        if host_hdr and _host_only(host_hdr) not in LOCAL_HOSTNAMES:
+            return False
+        # Anti-CSRF navigateur : tout Origin tiers est refusé.
+        origin = request.headers.get("origin")
+        if origin:
+            parsed = urlparse(origin.strip())
+            if parsed.scheme != "http" or (parsed.hostname or "").lower() not in LOCAL_HOSTNAMES:
+                return False
+            if parsed.port is not None and parsed.port != port:
+                return False
+        return True
 
     @app.post("/api/clientlog")
     async def client_log(request: Request) -> JSONResponse:
