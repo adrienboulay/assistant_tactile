@@ -215,7 +215,30 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .edit-keys .btn { font-size: 18px; }
 .btn.pressed { filter: brightness(1.35); }
 .segmented.grow { flex: 1; }
-.app-btn { flex: 0 0 auto; min-width: 64px; }
+.app-btn { flex: 0 0 auto; min-width: 48px; }
+.app-btn.active { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+.math-draw-panel {
+  padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  flex-shrink: 0;
+}
+.math-draw-body { display: flex; gap: 8px; align-items: stretch; }
+#math-draw-canvas {
+  width: 124px; height: 124px; flex-shrink: 0; border-radius: 10px;
+  border: 1px solid var(--border); background: #fff; touch-action: none;
+}
+.math-draw-side { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+.math-draw-results {
+  display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-height: 44px;
+}
+.math-cand {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; padding: 2px 6px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2);
+}
+.math-cand.custom { border-color: var(--accent); }
+.math-draw-meta { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); }
+.link-btn { border: 0; background: transparent; color: var(--accent); font-size: 11px; padding: 0; cursor: pointer; }
+.math-learn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; max-height: 280px; overflow-y: auto; }
 .calc-bar {
   display: flex; gap: 6px;
   overflow-x: auto; touch-action: pan-x;

@@ -99,7 +99,26 @@
         <button data-math-mode="equation">Équation</button>
         <button data-math-mode="latex">LaTeX</button>
       </div>
+      <button class="btn small app-btn" id="math-draw-toggle" title="Reconnaissance manuscrite">✍</button>
       <button class="btn small app-btn" id="math-app" title="Logiciel cible">Word</button>
+    </div>
+    <div class="math-draw-panel" id="math-draw-panel" hidden>
+      <div class="math-draw-body">
+        <canvas id="math-draw-canvas" width="220" height="220"></canvas>
+        <div class="math-draw-side">
+          <div class="math-draw-results" id="math-draw-results">
+            <span class="hint-line">Dessine un symbole…</span>
+          </div>
+          <div class="row">
+            <button class="btn small" id="math-draw-clear">Effacer</button>
+            <button class="btn small" id="math-draw-learn">+ Apprendre</button>
+          </div>
+          <div class="math-draw-meta">
+            <span id="math-draw-custom-info">0 tracé perso</span>
+            <button class="link-btn" id="math-draw-reset-custom" hidden>Réinitialiser</button>
+          </div>
+        </div>
+      </div>
     </div>
     <div class="calc-bar" id="math-calc"></div>
     <p class="calc-hint" id="math-calc-hint"></p>
@@ -249,6 +268,15 @@
       <button class="btn accent" value="paste">Coller au curseur</button>
       <button class="btn" value="pin" id="clip-act-pin">Épingler</button>
       <button class="btn danger" value="delete">Supprimer</button>
+      <button class="btn" value="cancel">Annuler</button>
+    </form>
+  </dialog>
+
+  <dialog id="math-learn-dialog">
+    <form method="dialog">
+      <h2>Apprendre ce tracé</h2>
+      <p class="hint-line">Choisis le symbole correspondant à ton dessin :</p>
+      <div class="math-learn-grid" id="math-learn-grid"></div>
       <button class="btn" value="cancel">Annuler</button>
     </form>
   </dialog>

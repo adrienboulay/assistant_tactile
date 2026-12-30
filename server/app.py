@@ -16,7 +16,7 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import ai, banner, images, network
+from . import ai, banner, images, network, symbol_ocr
 from .config import ALLOWED_PAD_SHORTCUTS, Config
 from .discovery import Announcer
 from .hub import Hub
@@ -261,6 +261,30 @@ def create_app(token: str, backend: InputBackend, config: Config, port: int,
         except ai.AIError as exc:
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=502)
         return JSONResponse({"ok": True, "mode": mode, "result": result})
+
+    @app.get("/api/symbols/status")
+    async def symbols_status(request: Request) -> JSONResponse:
+        err = check_http_auth(request, request.headers.get("x-token") or request.query_params.get("k", ""))
+        if err:
+            return err
+        return JSONResponse({"available": symbol_ocr.available()})
+
+    @app.post("/api/symbols/recognize")
+    async def symbols_recognize(request: Request) -> JSONResponse:
+        err = check_http_auth(request, request.headers.get("x-token", ""))
+        if err:
+            return err
+        if not symbol_ocr.available():
+            return JSONResponse({"ok": True, "available": False, "items": []})
+        try:
+            data = await read_body_limited(request, 512 * 1024)
+        except BodyTooLarge:
+            return JSONResponse({"ok": False, "error": "Image trop lourde"}, status_code=413)
+        try:
+            items = await asyncio.to_thread(symbol_ocr.recognize_png, data, 5)
+        except ValueError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+        return JSONResponse({"ok": True, "available": True, "items": items})
 
     @app.get("/api/where")
     async def where(request: Request) -> JSONResponse:

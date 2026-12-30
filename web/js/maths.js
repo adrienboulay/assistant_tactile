@@ -7,7 +7,8 @@
 //  - LaTeX    : code LaTeX collé.
 // Les structures fonctionnent « comme une calculatrice » : on ouvre (Fraction), on écrit,
 // on passe à la partie suivante (Dénominateur ▸), puis ✓ Terminer. Elles s'imbriquent.
-import { isConnected, on, send } from "./connection.js";
+import { getBaseUrl, getToken, isConnected, on, send } from "./connection.js";
+import { addCustomTemplate, clearCustomTemplates, customCount, recognize } from "./recognizer.js";
 import { $, el, haptic, toast } from "./ui.js";
 
 // [glyphe Unicode, code LaTeX]
@@ -476,5 +477,215 @@ export function initMaths() {
   });
 
   initGridGestures();
+  initSymbolDraw();
   render();
+}
+
+/* ---------- Reconnaissance manuscrite de symboles ($P JS + ONNX optionnel) ---------- */
+function allKnownSymbols() {
+  const map = new Map();
+  for (const cat of Object.values(SYMBOLS)) {
+    for (const [u, l] of cat) if (!map.has(u)) map.set(u, l);
+  }
+  for (const [u, l] of [["+", "+"], ["=", "="], ["<", "<"], [">", ">"], ["√", "\\sqrt"]]) {
+    if (!map.has(u)) map.set(u, l);
+  }
+  return map;
+}
+
+function initSymbolDraw() {
+  const toggleBtn = $("#math-draw-toggle");
+  const panel = $("#math-draw-panel");
+  const canvas = $("#math-draw-canvas");
+  const resultsEl = $("#math-draw-results");
+  const clearBtn = $("#math-draw-clear");
+  const learnBtn = $("#math-draw-learn");
+  const customInfo = $("#math-draw-custom-info");
+  const resetCustomBtn = $("#math-draw-reset-custom");
+  const learnDlg = $("#math-learn-dialog");
+  const learnGrid = $("#math-learn-grid");
+  if (!toggleBtn || !panel || !canvas) return;
+
+  const ctx = canvas.getContext("2d");
+  const symMap = allKnownSymbols();
+  let strokes = [];
+  let active = null;
+  let onnxAvailable = false;
+  let reqSeq = 0;
+
+  function updateCustomMeta() {
+    const n = customCount();
+    customInfo.textContent = n === 0 ? "0 tracé perso" : `${n} tracé${n > 1 ? "s" : ""} perso`;
+    resetCustomBtn.hidden = n === 0;
+  }
+
+  function clearPad() {
+    strokes = [];
+    active = null;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    resultsEl.replaceChildren(el("span", "hint-line", "Dessine un symbole…"));
+  }
+
+  function symbolItem(glyph) {
+    return { kind: "sym", u: glyph, l: symMap.get(glyph) || glyph };
+  }
+
+  function renderCandidates(items) {
+    if (!items.length) {
+      resultsEl.replaceChildren(el("span", "hint-line", "Dessine un symbole…"));
+      return;
+    }
+    resultsEl.replaceChildren(
+      ...items.slice(0, 5).map((item) => {
+        const b = el("button", item.custom ? "math-cand custom" : "math-cand");
+        b.type = "button";
+        b.append(el("span", "math-glyph", item.glyph));
+        const latex = symMap.get(item.glyph);
+        if (mode === "latex" && latex) b.append(el("span", "math-hint", latex));
+        b.addEventListener("click", () => {
+          activate(symbolItem(item.glyph));
+          clearPad();
+        });
+        return b;
+      })
+    );
+  }
+
+  function mergeScores(localItems, onnxItems) {
+    const map = new Map();
+    for (const it of localItems) {
+      map.set(it.glyph, { glyph: it.glyph, score: it.score * (it.custom ? 1.15 : 1.0), custom: it.custom });
+    }
+    for (const it of onnxItems || []) {
+      const prev = map.get(it.glyph);
+      const boost = it.score * 1.25;
+      if (!prev) map.set(it.glyph, { glyph: it.glyph, score: boost, custom: false });
+      else prev.score = Math.max(prev.score, prev.custom ? prev.score : boost);
+    }
+    return [...map.values()].sort((a, b) => b.score - a.score).slice(0, 5);
+  }
+
+  function runRecognize() {
+    if (!strokes.length) { renderCandidates([]); return; }
+    const localItems = recognize(strokes, 5);
+    renderCandidates(localItems);
+    if (!onnxAvailable || !isConnected()) return;
+    const seq = ++reqSeq;
+    canvas.toBlob(async (blob) => {
+      if (!blob || seq !== reqSeq) return;
+      try {
+        const res = await fetch(`${getBaseUrl()}/api/symbols/recognize`, {
+          method: "POST",
+          headers: { "Content-Type": "image/png", "X-Token": getToken() },
+          body: blob,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (seq !== reqSeq || !res.ok || !Array.isArray(data.items)) return;
+        renderCandidates(mergeScores(localItems, data.items));
+      } catch (_) {}
+    }, "image/png");
+  }
+
+  async function checkOnnx() {
+    if (!isConnected()) return;
+    try {
+      const res = await fetch(`${getBaseUrl()}/api/symbols/status`, {
+        headers: { "X-Token": getToken() },
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => ({}));
+      onnxAvailable = !!data.available;
+    } catch (_) {
+      onnxAvailable = false;
+    }
+  }
+
+  function pos(e) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - r.left) / r.width) * canvas.width,
+      y: ((e.clientY - r.top) / r.height) * canvas.height,
+    };
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    const p = pos(e);
+    active = { id: e.pointerId, pts: [p] };
+    strokes.push(active.pts);
+    ctx.strokeStyle = "#111827";
+    ctx.lineWidth = 8;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x + 0.1, p.y);
+    ctx.stroke();
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!active || e.pointerId !== active.id) return;
+    e.preventDefault();
+    const p = pos(e);
+    const prev = active.pts[active.pts.length - 1];
+    if (Math.hypot(p.x - prev.x, p.y - prev.y) < 1.5) return;
+    active.pts.push(p);
+    ctx.beginPath();
+    ctx.moveTo(prev.x, prev.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  });
+
+  const endStroke = (e) => {
+    if (!active || e.pointerId !== active.id) return;
+    active = null;
+    runRecognize();
+  };
+  canvas.addEventListener("pointerup", endStroke);
+  canvas.addEventListener("pointercancel", endStroke);
+
+  toggleBtn.addEventListener("click", () => {
+    const open = panel.hidden;
+    panel.hidden = !open;
+    toggleBtn.classList.toggle("active", open);
+    if (open) {
+      updateCustomMeta();
+      clearPad();
+      checkOnnx();
+    }
+  });
+  clearBtn.addEventListener("click", clearPad);
+  resetCustomBtn.addEventListener("click", () => {
+    clearCustomTemplates();
+    updateCustomMeta();
+    toast("Tracés personnels effacés", 1200);
+    if (strokes.length) runRecognize();
+  });
+
+  learnBtn.addEventListener("click", () => {
+    if (!strokes.length) { toast("Dessine d'abord un symbole", 1200); return; }
+    learnGrid.replaceChildren(
+      ...[...symMap.keys()].map((glyph) => {
+        const b = el("button", "math-key", glyph);
+        b.type = "button";
+        b.addEventListener("click", () => {
+          if (addCustomTemplate(glyph, strokes)) {
+            updateCustomMeta();
+            haptic();
+            toast(`Tracé appris pour « ${glyph} »`, 1400);
+          }
+          learnDlg.close();
+          clearPad();
+        });
+        return b;
+      })
+    );
+    learnDlg.showModal();
+  });
+
+  on("open", () => { if (!panel.hidden) checkOnnx(); });
+  clearPad();
+  updateCustomMeta();
 }

@@ -124,6 +124,7 @@ Trois modes : **Texte** (Unicode + raccourci exposant/indice adapté à l'app ac
 
 - Structures « calculatrice » imbricables : Exposant, Indice, Fraction, Racine, Racine n-ième, Système, Matrice, Somme, Intégrale.
 - **★ Mes raccourcis** : favoris (appui long pour épingler) + derniers symboles et structures utilisés.
+- **✍ Reconnaissance manuscrite locale** : dessine un symbole maladroitement dans le mini-pad (algorithme **`$P`** en pur JS, **< 2 ms**, 100 % hors-ligne, ~60 symboles maths), choisis parmi le **top-5**, et apprends tes propres tracés (`+ Apprendre`, mémorisés en `localStorage`). Support **ONNX optionnel** si tu places un modèle `models/symbols.onnx` + `models/labels.json` entraîné via `outils/train_symbols_onnx.py`.
 - Rangée d'édition `← → ⌫ ␣ ↵ ⌨` avec répétition sur appui maintenu.
 - Sur Windows, la détection automatique de la fenêtre active sélectionne le bon raccourci (Word/OneNote/PowerPoint : `Ctrl+Maj+=`, Google Docs : `Ctrl+.`, LibreOffice : `Ctrl+Maj+P`) et bloque l'envoi dans les logiciels non reconnus.
 
