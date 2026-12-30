@@ -108,11 +108,27 @@ if IS_WINDOWS:
         return bool(user32.SetForegroundWindow(hwnd))
 
 else:
+    import sys
+
     def list_windows() -> list[dict]:
         return []
 
-    def foreground() -> dict | None:
-        return None
+    if sys.platform == "darwin":
+        def foreground() -> dict | None:
+            try:
+                from AppKit import NSWorkspace
+
+                app = NSWorkspace.sharedWorkspace().frontmostApplication()
+                if not app:
+                    return None
+                name = str(app.localizedName() or "")
+                pid = int(app.processIdentifier() or 0)
+                return {"app": name, "title": "", "hwnd": pid}
+            except Exception:
+                return None
+    else:
+        def foreground() -> dict | None:
+            return None
 
     def focus(hwnd: int) -> bool:
         return False

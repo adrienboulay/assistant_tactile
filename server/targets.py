@@ -6,9 +6,12 @@ dans un navigateur. On n'envoie donc un raccourci que si le logiciel est reconnu
 
 import re
 
-OFFICE_APPS = {"winword", "onenote", "onenoteim", "powerpnt", "outlook", "olk"}
-LIBREOFFICE_APPS = {"soffice", "soffice.bin", "swriter", "simpress"}
-BROWSERS = {"chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc", "iexplore"}
+OFFICE_APPS = {
+    "winword", "onenote", "onenoteim", "powerpnt", "outlook", "olk",
+    "microsoft word", "microsoft onenote", "microsoft powerpoint", "microsoft outlook",
+}
+LIBREOFFICE_APPS = {"soffice", "soffice.bin", "swriter", "simpress", "libreoffice"}
+BROWSERS = {"chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc", "iexplore", "safari", "google chrome"}
 
 # Raccourcis exposant / indice (bascule de mise en forme) par famille de logiciel.
 SCRIPT_SHORTCUTS = {
@@ -38,7 +41,7 @@ def detect(info: dict | None) -> str | None:
     return None
 
 
-TEXT_HIGHLIGHT_APPS = {"winword", "onenote", "onenoteim"}   # surlignage de texte (Ctrl+Alt+H)
+TEXT_HIGHLIGHT_APPS = {"winword", "onenote", "onenoteim", "microsoft word", "microsoft onenote"}   # surlignage de texte (Ctrl+Alt+H)
 DRAW_APPS = OFFICE_APPS | {"mspaint", "paint", "whiteboard", "microsoft.whiteboard", "journal",
                            "krita", "xournalpp", "sketchable", "freeform", "drawboard"}
 

@@ -8,6 +8,8 @@ def info(app, title=""):
 def test_detect_desktop_apps():
     assert targets.detect(info("WINWORD", "Cours.docx - Word")) == "office"
     assert targets.detect(info("ONENOTE", "Maths")) == "office"
+    assert targets.detect(info("Microsoft Word", "")) == "office"
+    assert targets.detect(info("LibreOffice", "")) == "libreoffice"
     assert targets.detect(info("soffice.bin", "TD.odt - LibreOffice Writer")) == "libreoffice"
 
 
