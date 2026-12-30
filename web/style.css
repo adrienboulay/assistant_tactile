@@ -1,0 +1,395 @@
+:root {
+  --bg: #111418;
+  --surface: #1b2027;
+  --surface-2: #232a33;
+  --border: #2e3640;
+  --text: #e8ecf1;
+  --muted: #8a95a3;
+  --accent: #4c8dff;
+  --accent-strong: #2f6fe4; /* fond sous texte blanc (contraste ≥ 4.5:1) */
+  --ok: #3ccf7c;
+  --warn: #f2b33d;
+  --err: #ff5a5f;
+  --radius: 14px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: var(--app-height, 100dvh); /* suit la zone visible quand le clavier iPhone est ouvert */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+button { font: inherit; color: inherit; touch-action: manipulation; }
+
+/* --- Barre du haut --- */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+}
+.status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.status .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); }
+.status[data-state="online"] .dot { background: var(--ok); }
+.status[data-state="offline"] .dot,
+.status[data-state="unauthorized"] .dot { background: var(--err); }
+.topbar-actions { display: flex; gap: 6px; }
+.icon-btn {
+  width: 38px; height: 38px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); font-size: 18px;
+}
+
+/* --- Bandeaux (installation, PC introuvable) --- */
+.banner-bar {
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 12px 8px; padding: 8px 10px;
+  border: 1px solid #2c4a80; border-radius: 10px;
+  background: #16223a; font-size: 13px;
+}
+.banner-bar span { flex: 1; }
+.banner-bar.warn { border-color: #6b5420; background: #2c2412; color: #ffe2a6; }
+
+/* --- Onglets --- */
+.tabs { display: flex; gap: 6px; padding: 0 12px 8px; }
+.tab {
+  flex: 1;
+  padding: 8px 4px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); font-size: 13px; white-space: nowrap;
+}
+.tab.active { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; font-weight: 600; }
+.tab.soon { color: var(--muted); }
+
+/* --- Vue Pad & Scroll --- */
+.pad-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 12px;
+  min-height: 0;
+}
+.pad-row { flex: 1; display: flex; gap: 8px; min-height: 0; }
+
+.trackpad, .scrollstrip {
+  touch-action: none; /* aucun scroll/zoom navigateur dans ces zones */
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.trackpad {
+  flex: 1;
+  display: flex; align-items: center; justify-content: center;
+  text-align: center;
+  background-image: radial-gradient(var(--surface-2) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.trackpad.dragging { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.trackpad .hint { color: var(--muted); font-size: 12px; line-height: 1.6; pointer-events: none; }
+
+.scrollstrip {
+  width: 64px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--muted); font-size: 22px;
+  background-image: repeating-linear-gradient(0deg, transparent 0 22px, var(--surface-2) 22px 24px);
+}
+.scrollstrip.active { border-color: var(--accent); }
+
+.row { display: flex; gap: 8px; }
+.btn {
+  flex: 1;
+  min-height: 52px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface-2); font-weight: 600;
+}
+.btn.accent { background: #1d3157; border-color: #2c4a80; }
+.btn.pressed, .btn:active { filter: brightness(1.35); }
+
+.btn.small { min-height: 40px; font-size: 13px; padding: 0 10px; }
+.btn.warn { background: #4a3a12; border-color: var(--warn); }
+.btn.danger { background: #4a1d20; border-color: #7a2c31; }
+
+/* --- Vue Maths --- */
+.chips {
+  display: flex; gap: 6px;
+  overflow-x: auto; touch-action: pan-x;
+  scrollbar-width: none; flex-shrink: 0;
+}
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: 0 0 auto; padding: 7px 12px;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); font-size: 13px; color: var(--muted);
+}
+.chip.active { background: var(--surface-2); border-color: var(--accent); color: var(--text); font-weight: 600; }
+.math-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
+.math-key {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 54px; padding: 4px 2px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface-2);
+}
+.math-key:active { filter: brightness(1.35); }
+.math-key { position: relative; }
+.math-key.flow { background: #1d3157; border-color: #2c4a80; }
+.math-key.fav::after {
+  content: "★"; position: absolute; top: 2px; right: 5px;
+  font-size: 10px; color: #f2b33d;
+}
+.math-key.dim { opacity: 0.4; }
+.grid-label {
+  grid-column: 1 / -1;
+  margin: 6px 2px 0; font-size: 12px; font-weight: 600; color: var(--muted);
+}
+.math-glyph { font-size: 22px; line-height: 1.1; font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", serif; }
+.math-hint { font-size: 10px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edit-keys .btn { font-size: 18px; }
+.btn.pressed { filter: brightness(1.35); }
+.segmented.grow { flex: 1; }
+.app-btn { flex: 0 0 auto; min-width: 64px; }
+.calc-bar {
+  display: flex; gap: 6px;
+  overflow-x: auto; touch-action: pan-x;
+  scrollbar-width: none; flex-shrink: 0;
+}
+.calc-bar::-webkit-scrollbar { display: none; }
+.calc-btn {
+  flex: 0 0 auto; min-width: 58px;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 5px 8px;
+  border: 1px solid #2c4a80; border-radius: 10px;
+  background: #1d3157;
+}
+.calc-btn.accent { background: #20402c; border-color: #2f6b45; }
+.calc-glyph { font-size: 17px; line-height: 1.1; font-family: "Cambria Math", "STIX Two Math", serif; }
+.calc-name { font-size: 10px; color: #c9d6ea; white-space: nowrap; }
+.calc-hint { margin: -2px 2px 0; font-size: 11px; color: var(--muted); }
+.flow-bar {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 8px; border-radius: 12px;
+  border: 1px solid var(--accent); background: #16223a;
+}
+.flow-info { font-size: 13px; }
+.flow-info span { color: var(--muted); }
+.flow-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.flow-actions .btn { flex: 1 1 auto; min-height: 38px; }
+.toolbar input[type="text"] {
+  flex: 1; min-width: 0;
+  padding: 0 12px; min-height: 40px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); color: var(--text); font: inherit;
+  -webkit-user-select: text; user-select: text;
+}
+
+/* --- Vue Croquis --- */
+.sketch-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.swatches, .widths { display: flex; gap: 6px; }
+.swatch {
+  width: 32px; height: 32px; border-radius: 50%;
+  border: 2px solid var(--border);
+}
+.swatch.active { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+.width-btn {
+  width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+}
+.width-btn.active { border-color: var(--accent); background: var(--surface-2); }
+.width-dot { display: block; border-radius: 50%; background: var(--text); }
+.btn.tool { flex: 0 0 auto; }
+.btn.tool.active { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+.sketch-area {
+  position: relative; flex: 1; min-height: 0;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  overflow: hidden; background: #fff;
+}
+#sketch-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.sketch-tools { flex-wrap: wrap; }
+.sketch-tools .btn { white-space: nowrap; }
+.sketch-row { flex: 1; display: flex; gap: 6px; min-height: 0; }
+.sketch-row .sketch-area { flex: 1; }
+/* Barre de défilement étroite à droite de la toile (mode Direct) */
+.sketch-scroll {
+  width: 34px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface);
+  background-image: repeating-linear-gradient(0deg, transparent 0 18px, var(--surface-2) 18px 20px);
+  color: var(--muted); font-size: 16px;
+  touch-action: none;
+}
+.sketch-scroll.active { border-color: var(--accent); }
+.sketch-area.direct .sketch-hint { align-items: flex-start; padding-top: 18px; font-size: 13px; }
+/* Repère du curseur du PC : le centre de la toile = le curseur */
+.sketch-cursor {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  color: rgba(47, 111, 228, 0.55); font-size: 28px; font-weight: 300; line-height: 1;
+  pointer-events: none;
+}
+.tool-group { display: flex; gap: 6px; flex-wrap: wrap; }
+.sketch-nav {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  background: rgba(17, 20, 24, 0.82); color: var(--text);
+  touch-action: none; font-size: 16px; font-weight: 600; line-height: 1.5;
+}
+.sketch-nav small { font-weight: 400; color: var(--muted); font-size: 13px; display: inline-block; max-width: 260px; }
+.btn.nav-toggle { flex: 1.4; min-height: 52px; font-size: 16px; background: #20402c; border-color: #2f6b45; }
+.btn.nav-toggle.nav-on { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+.sketch-hint {
+  padding: 0 24px; text-align: center; line-height: 1.5;
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: #9aa3ad; font-size: 14px; pointer-events: none;
+}
+
+/* --- Vue Clips & Switch --- */
+.stack-view, .clips-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 12px;
+  min-height: 0;
+}
+.segmented {
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface);
+}
+.segmented button {
+  flex: 1; padding: 8px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--muted); font-size: 14px;
+}
+.segmented button.active { background: var(--surface-2); color: var(--text); font-weight: 600; }
+
+.sub { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.scroll-area {
+  flex: 1; min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+.toolbar { display: flex; gap: 8px; }
+.toolbar .btn { flex: 0 0 auto; min-width: 96px; }
+.toolbar input[type="search"] {
+  flex: 1; min-width: 0;
+  padding: 0 12px; min-height: 40px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); color: var(--text); font: inherit;
+  -webkit-user-select: text; user-select: text;
+}
+.banner {
+  margin: 0; padding: 8px 10px; border-radius: 10px;
+  background: #4a3a12; color: #ffe2a6; font-size: 13px;
+}
+
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.item {
+  padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface);
+  transition: background .15s;
+}
+.item.pinned { border-color: #2c4a80; }
+.item.flash { background: #1d3157; }
+.item-text {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; word-break: break-word; white-space: pre-wrap;
+}
+.item-text.one-line { -webkit-line-clamp: 1; }
+.item-meta { margin-top: 4px; color: var(--muted); font-size: 12px; }
+.empty, .hint-line { margin: 12px 4px; color: var(--muted); font-size: 13px; text-align: center; }
+.hint-line { margin: 0; font-size: 12px; }
+
+.sub h3 {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 16px 2px 8px; font-size: 14px; color: var(--muted); font-weight: 600;
+}
+.icon-btn.small { width: 32px; height: 32px; font-size: 15px; }
+.launchers { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+.launcher {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: 64px; font-size: 13px; font-weight: 500; text-align: center;
+}
+.launcher-icon { font-size: 18px; }
+
+dialog .preview {
+  margin: 0 0 4px; padding: 8px; border-radius: 8px;
+  background: var(--bg); color: var(--muted); font-size: 13px;
+  max-height: 80px; overflow: hidden; word-break: break-word;
+}
+
+/* --- Clavier iPhone → PC --- */
+.icon-btn.active { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+.kbd-bar {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border); background: var(--surface);
+  flex-shrink: 0;
+}
+.kbd-row { display: flex; align-items: center; gap: 8px; }
+#kbd-input {
+  flex: 0 0 64px; height: 36px; resize: none; overflow: hidden;
+  padding: 6px 10px; border: 1px solid var(--accent); border-radius: 10px;
+  background: var(--bg); color: var(--text);
+  font-family: inherit; line-height: 1.4;
+  font-size: 16px; /* 16 px : sinon Safari zoome la page */
+  caret-color: var(--accent);
+  -webkit-user-select: text; user-select: text;
+}
+.kbd-label { flex: 1; font-size: 13px; color: var(--muted); }
+.kbd-keys .btn { font-size: 15px; min-height: 40px; }
+
+/* --- Toast --- */
+.toast {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 10px 16px; border-radius: 10px;
+  background: #000c; color: #fff; font-size: 14px;
+  opacity: 0; transition: opacity .2s; pointer-events: none;
+  max-width: calc(100% - 32px); text-align: center;
+}
+.toast.show { opacity: 1; }
+
+/* --- Réglages --- */
+dialog {
+  width: min(420px, calc(100% - 32px));
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--text);
+  padding: 16px;
+}
+dialog::backdrop { background: #0009; }
+dialog h2 { margin: 0 0 12px; font-size: 18px; }
+dialog form { display: flex; flex-direction: column; gap: 14px; }
+dialog label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+dialog label.check { flex-direction: row; align-items: center; gap: 10px; }
+dialog input[type="range"] { width: 100%; touch-action: pan-x; }
+dialog input[type="checkbox"] { width: 20px; height: 20px; }
+dialog output { color: var(--accent); font-weight: 600; }
+
+/* Paysage : réduire les marges pour garder un grand trackpad */
+@media (orientation: landscape) and (max-height: 500px) {
+  .tabs { padding-bottom: 4px; }
+  .tab { padding: 4px; }
+  .btn { min-height: 40px; }
+}

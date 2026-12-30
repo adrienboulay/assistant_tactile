@@ -1,0 +1,8 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pynput>=1.7.7
+qrcode>=7.4
+Pillow>=10.0
+zeroconf>=0.130
+comtypes>=1.4 ; sys_platform == "win32"
+pytest>=8.0

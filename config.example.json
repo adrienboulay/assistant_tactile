@@ -1,0 +1,36 @@
+{
+  "token": "change-me-or-remove-to-autogenerate",
+  "launchers": [
+    {
+      "id": "explorer",
+      "label": "Explorateur",
+      "kind": "app",
+      "target": "explorer.exe"
+    },
+    {
+      "id": "notepad",
+      "label": "Bloc-notes",
+      "kind": "app",
+      "target": "notepad.exe"
+    },
+    {
+      "id": "calc",
+      "label": "Calculatrice",
+      "kind": "app",
+      "target": "calc.exe"
+    },
+    {
+      "id": "downloads",
+      "label": "Téléchargements",
+      "kind": "folder",
+      "target": "%USERPROFILE%\\Downloads"
+    },
+    {
+      "id": "wikipedia",
+      "label": "Wikipédia",
+      "kind": "url",
+      "target": "https://fr.wikipedia.org"
+    }
+  ],
+  "pinned": []
+}

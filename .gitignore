@@ -1,0 +1,21 @@
+# Environnements virtuels & caches Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Configuration personnelle & journaux locaux
+config.local.json
+assistant_tactile.log
+*.log
+
+# Fichiers système
+.DS_Store
+Thumbs.db
+
+# Documents personnels locaux (non liés au dépôt)
+Séance_introduction_macro_EDC-2026.pdf
+Seance_introduction_macro_EDC-2026.pdf
+*introduction_macro_EDC-2026.pdf

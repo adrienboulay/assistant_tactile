@@ -1,0 +1,230 @@
+"""Application FastAPI : transport WebSocket + page web, autour du Hub (server/hub.py)."""
+
+import asyncio
+import hashlib
+import io
+import logging
+import secrets
+from contextlib import asynccontextmanager, suppress
+from pathlib import Path
+
+import qrcode
+import qrcode.image.svg
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+
+from . import banner, images, network
+from .config import Config
+from .discovery import Announcer
+from .hub import Hub
+from .input_backend import InputBackend
+from .transport import WebSocketConnection
+
+ROOT = Path(__file__).resolve().parent.parent
+WEB_DIR = ROOT / "web"
+PAGES_DIR = Path(__file__).resolve().parent / "pages"
+CLOSE_UNAUTHORIZED = 4401
+NETWORK_POLL = 3  # s
+LOCAL_CLIENTS = {"127.0.0.1", "::1"}
+
+log = logging.getLogger("assistant_tactile")
+
+
+def _silence_connection_resets(loop: asyncio.AbstractEventLoop) -> None:
+    """Sous Windows, une page fermée/rechargée brutalement provoque un ConnectionResetError
+    inoffensif affiché en pleine trace dans le terminal : on l'ignore, le reste est conservé."""
+
+    def handler(loop, context):
+        if isinstance(context.get("exception"), ConnectionResetError):
+            return
+        loop.default_exception_handler(context)
+
+    loop.set_exception_handler(handler)
+
+
+def web_version(web_dir: Path = WEB_DIR) -> str:
+    """Empreinte des fichiers de la page : change dès qu'un fichier change (mise à jour)."""
+    h = hashlib.sha1()
+    for f in sorted(web_dir.rglob("*")):
+        if f.is_file():
+            st = f.stat()
+            h.update(f"{f.relative_to(web_dir).as_posix()}:{st.st_size}:{st.st_mtime_ns}".encode())
+    return h.hexdigest()[:10]
+
+
+def _qr_svg(data: str) -> str:
+    img = qrcode.make(data, image_factory=qrcode.image.svg.SvgPathImage, border=2)
+    buf = io.BytesIO()
+    img.save(buf)
+    return buf.getvalue().decode()
+
+
+def create_app(token: str, backend: InputBackend, config: Config, port: int,
+               announce: bool = True, show_banner: bool = True) -> FastAPI:
+    hub = Hub(backend, config)
+    announcer = Announcer(network.local_name(), port) if announce else None
+    state = {"local_host": None, "addresses": []}
+
+    async def refresh_network(ips: list[str], first: bool) -> None:
+        state["addresses"] = network.addresses(ips)  # d'abord : /api/where doit répondre tout de suite
+        ok = await announcer.start(ips) if announcer else False
+        state["local_host"] = announcer.hostname if ok else None
+        if show_banner:
+            banner.print_banner(port, token, state["local_host"], state["addresses"],
+                                title="Assistant tactile" if first else "Nouveau réseau détecté")
+        await hub.set_addresses(banner.addresses_for_phone(port, state["local_host"], state["addresses"]))
+
+    async def watch_network() -> None:
+        """Suit les changements de réseau (box ↔ partage de connexion iPhone…)."""
+        last = None
+        while True:
+            try:
+                ips = await asyncio.to_thread(network.all_ips)
+                if ips != last:
+                    await refresh_network(ips, first=last is None)
+                    last = ips
+            except Exception:
+                log.exception("Erreur de suivi du réseau")
+            await asyncio.sleep(NETWORK_POLL)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        _silence_connection_resets(asyncio.get_running_loop())
+        # Stylet virtuel créé dès le démarrage : Word, OneNote… ne passent en mode « stylet »
+        # (onglet Dessin, encre) que s'ils détectent un stylet au moment où ILS démarrent.
+        _ = hub.ink.pen
+        tasks = [asyncio.create_task(hub.clips.run()), asyncio.create_task(watch_network())]
+        try:
+            yield
+        finally:
+            for task in tasks:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+            if announcer:
+                await announcer.stop()
+            await hub.clips.paster.flush()
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    # Le croquis peut être envoyé à une adresse de secours (IP) alors que la page vient du
+    # nom .local : on autorise ces envois croisés, toujours protégés par le jeton.
+    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["POST"],
+                       allow_headers=["Content-Type", "X-Token"])
+
+    @app.middleware("http")
+    async def no_stale_files(request: Request, call_next):
+        # Toujours revérifier les fichiers de la page (réponse 304 si inchangés) : après une
+        # mise à jour, l'iPhone ne doit jamais mélanger une ancienne et une nouvelle version.
+        response = await call_next(request)
+        response.headers.setdefault("Cache-Control", "no-cache")
+        # Diagnostic : trace des demandes du téléphone (pas celles du PC lui-même).
+        if request.client and request.client.host not in LOCAL_CLIENTS:
+            log.info("[téléphone %s] %s %s → %s", request.client.host, request.method,
+                     request.url.path, response.status_code)
+        return response
+
+    @app.post("/api/clientlog")
+    async def client_log(request: Request) -> JSONResponse:
+        """Erreurs et échecs de connexion remontés par la page du téléphone (diagnostic)."""
+        if not authorized(request.headers.get("x-token", "")):
+            return JSONResponse({"ok": False}, status_code=401)
+        body = (await request.body())[:1000].decode("utf-8", "replace")
+        host = request.client.host if request.client else "?"
+        log.info("[téléphone %s] signale : %s", host, body)
+        return JSONResponse({"ok": True})
+
+    def authorized(given: str) -> bool:
+        return secrets.compare_digest(given.encode(), token.encode())
+
+    def is_local(request: Request) -> bool:
+        return bool(request.client) and request.client.host in LOCAL_CLIENTS
+
+    @app.post("/api/image")
+    async def receive_image(request: Request, mode: str = "copy") -> JSONResponse:
+        """Croquis du téléphone (PNG) → presse-papiers image du PC."""
+        if not authorized(request.headers.get("x-token", "")):
+            return JSONResponse({"ok": False, "error": "Non autorisé"}, status_code=401)
+        try:
+            declared = int(request.headers.get("content-length") or 0)
+        except ValueError:
+            declared = images.MAX_BYTES + 1
+        if declared > images.MAX_BYTES:
+            return JSONResponse({"ok": False, "error": "Image trop lourde"}, status_code=413)
+        status, body = await hub.receive_image(await request.body(), mode)
+        return JSONResponse(body, status_code=status)
+
+    @app.get("/api/where")
+    async def where() -> JSONResponse:
+        """Adresses IP actuelles du PC. La page, ouverte via le nom « .local » (dont la résolution
+        par l'iPhone peut prendre plusieurs secondes), s'y connecte ensuite directement par IP."""
+        return JSONResponse({"ips": [a["ip"] for a in state["addresses"]], "port": port})
+
+    # ---------- Page « Connecter mon téléphone » : uniquement depuis le PC lui-même ----------
+    @app.get("/connexion")
+    async def connect_page(request: Request):
+        if not is_local(request):
+            return JSONResponse({"error": "Page disponible uniquement sur le PC"}, status_code=403)
+        return FileResponse(PAGES_DIR / "connexion.html")
+
+    @app.get("/api/pairing")
+    async def pairing(request: Request) -> JSONResponse:
+        if not is_local(request):
+            return JSONResponse({"error": "Page disponible uniquement sur le PC"}, status_code=403)
+        local_host = state["local_host"]
+        main = banner.phone_url(local_host, port, token) if local_host else None
+        ips = [{"label": a["label"], "url": banner.phone_url(a["ip"], port, token)} for a in state["addresses"]]
+        first = main or (ips[0]["url"] if ips else None)
+        return JSONResponse({
+            "main_url": main,
+            "ips": ips,
+            "qr_main": _qr_svg(first) if first else None,
+            "qr_ips": [_qr_svg(i["url"]) for i in ips],
+            "connected": len(hub.connections),
+        })
+
+    # ---------- Transport WebSocket ----------
+    @app.websocket("/ws")
+    async def ws_endpoint(ws: WebSocket) -> None:
+        await ws.accept()
+        if not authorized(ws.query_params.get("k", "")):
+            log.warning("Connexion refusée (jeton invalide) depuis %s : jeton reçu %r",
+                        ws.client, ws.query_params.get("k", "")[:3] + "…")
+            await ws.close(code=CLOSE_UNAUTHORIZED)
+            return
+        conn = WebSocketConnection(ws)
+        await hub.connect(conn)
+        try:
+            while True:
+                await hub.handle_raw(conn, await ws.receive_text())
+        except WebSocketDisconnect:
+            pass
+        finally:
+            hub.disconnect(conn)
+
+    # ---------- Fichiers de la page, servis sous une adresse versionnée ----------
+    # Safari (surtout l'icône de l'écran d'accueil) peut garder d'anciens fichiers en cache et
+    # mélanger versions anciennes et nouvelles : la page ne démarre plus. Les scripts et le style
+    # sont donc servis sous /v/<empreinte>/… : nouvelle adresse à chaque mise à jour.
+    version = web_version()
+    root = WEB_DIR.resolve()
+
+    @app.get("/")
+    @app.get("/index.html")
+    async def index() -> HTMLResponse:
+        html = (WEB_DIR / "index.html").read_text(encoding="utf-8").replace("__V__", version)
+        return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+    @app.get("/v/{ver}/{path:path}")
+    async def versioned(ver: str, path: str):
+        target = (WEB_DIR / path).resolve()
+        if not target.is_relative_to(root) or not target.is_file():
+            return Response(status_code=404)
+        # Adresse propre à la version : conservable longtemps sans risque de copie périmée.
+        cache = "public, max-age=31536000, immutable" if ver == version else "no-cache"
+        return FileResponse(target, headers={"Cache-Control": cache})
+
+    # Monté en dernier pour ne pas masquer les routes ci-dessus (icônes, manifeste…).
+    app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
+    return app

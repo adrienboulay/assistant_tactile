@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#111418">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Assistant">
+  <!-- Pas de start_url dans le manifeste : l'icône garde l'adresse complète (avec le jeton). -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <title>Assistant tactile</title>
+  <!-- __V__ = version des fichiers (remplacée par le serveur) : jamais de copie périmée en cache -->
+  <link rel="stylesheet" href="v/__V__/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="status" id="status" data-state="connecting">
+      <span class="dot"></span><span id="status-text">Connexion…</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="btn-keyboard" aria-label="Clavier">⌨</button>
+      <button class="icon-btn" id="btn-fullscreen" aria-label="Plein écran">⛶</button>
+      <button class="icon-btn" id="btn-settings" aria-label="Réglages">⚙</button>
+    </div>
+  </header>
+
+  <div class="banner-bar" id="install-hint" hidden>
+    <span>Pour ne plus jamais scanner : touche <strong>Partager</strong> puis <strong>« Sur l'écran d'accueil »</strong>.</span>
+    <button class="icon-btn small" id="install-hint-close" aria-label="Fermer">✕</button>
+  </div>
+  <div class="banner-bar warn" id="offline-hint" hidden>
+    <span id="offline-text">PC introuvable : vérifie qu'il est allumé et sur le même réseau (Wi-Fi ou partage de connexion de l'iPhone).</span>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" role="tab" data-view="pad" aria-selected="true">Pad &amp; Scroll</button>
+    <button class="tab" role="tab" data-view="maths" aria-selected="false">Maths</button>
+    <button class="tab" role="tab" data-view="sketch" aria-selected="false">Croquis</button>
+    <button class="tab" role="tab" data-view="clips" aria-selected="false">Clips</button>
+  </nav>
+
+  <!-- ===== Pad & Scroll ===== -->
+  <main class="view pad-view" id="view-pad">
+    <div class="pad-row">
+      <div class="trackpad" id="trackpad">
+        <span class="hint">1 doigt : déplacer · tap : clic<br>2 doigts : scroll · tap 2 doigts : clic droit<br>double-tap maintenu : glisser</span>
+      </div>
+      <div class="scrollstrip" id="scrollstrip" aria-label="Zone de défilement">
+        <span>⇕</span>
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="btn-left">Clic G</button>
+      <button class="btn" id="btn-right">Clic D</button>
+    </div>
+
+    <div class="row">
+      <button class="btn accent" data-shortcut="copy">Copier</button>
+      <button class="btn accent" data-shortcut="paste">Coller</button>
+      <button class="btn accent" data-shortcut="undo">Annuler</button>
+      <button class="btn accent" data-shortcut="screenshot">Capture</button>
+    </div>
+  </main>
+
+  <!-- ===== Maths & Symboles ===== -->
+  <main class="view stack-view" id="view-maths" hidden>
+    <div class="row">
+      <div class="segmented grow">
+        <button data-math-mode="text" class="active">Texte</button>
+        <button data-math-mode="equation">Équation</button>
+        <button data-math-mode="latex">LaTeX</button>
+      </div>
+      <button class="btn small app-btn" id="math-app" title="Logiciel cible">Word</button>
+    </div>
+    <div class="calc-bar" id="math-calc"></div>
+    <p class="calc-hint" id="math-calc-hint"></p>
+    <div class="flow-bar" id="math-flow" hidden></div>
+    <div class="chips" id="math-cats"></div>
+    <div class="scroll-area">
+      <div class="math-grid" id="math-grid"></div>
+      <p class="empty" id="math-empty" hidden>Tes symboles et structures apparaîtront ici dès que tu les utilises.<br>Appui long sur n'importe quelle touche : l'épingler en favori ★.</p>
+    </div>
+    <div class="row edit-keys">
+      <button class="btn small" data-key="left" aria-label="Gauche">←</button>
+      <button class="btn small" data-key="right" aria-label="Droite">→</button>
+      <button class="btn small" data-key="backspace" aria-label="Effacer">⌫</button>
+      <button class="btn small" data-key="space" aria-label="Espace">␣</button>
+      <button class="btn small" data-key="enter" aria-label="Entrée">↵</button>
+      <button class="btn small accent" data-kbd-open aria-label="Ouvrir le clavier">⌨</button>
+    </div>
+  </main>
+
+  <!-- ===== Croquis ===== -->
+  <main class="view stack-view" id="view-sketch" hidden>
+    <div class="segmented">
+      <button data-sketch-mode="image" class="active">Image</button>
+      <button data-sketch-mode="direct">En direct sur le PC</button>
+    </div>
+
+    <!-- Mode Image : dessin envoyé au PC comme image -->
+    <div class="sketch-tools" id="sketch-tools-image">
+      <div class="swatches" id="sketch-colors"></div>
+      <div class="widths" id="sketch-widths"></div>
+      <button class="btn small tool" id="sketch-eraser">Gomme</button>
+      <button class="btn small tool" id="sketch-lasso-img" title="Entourer des traits pour les effacer">◌ Entourer</button>
+    </div>
+
+    <!-- Mode Direct : le téléphone dessine dans l'app du PC -->
+    <div class="sketch-tools" id="sketch-tools-direct" hidden>
+      <div class="tool-group">
+        <button class="btn small tool" data-direct-tool="pen">✒ Stylo</button>
+        <button class="btn small tool" data-direct-tool="highlight">▬ Surligneur</button>
+        <button class="btn small tool" data-direct-tool="lasso">◌ Entourer</button>
+      </div>
+      <div class="tool-group">
+        <button class="btn small" id="sketch-zone">📍 Zone ici</button>
+        <button class="btn small" id="sketch-size" title="Taille de la zone sur le PC (petite, moyenne, grande)">Taille M</button>
+      </div>
+    </div>
+
+    <div class="sketch-row">
+      <div class="sketch-area" id="sketch-area">
+        <canvas id="sketch-canvas"></canvas>
+        <span class="sketch-hint" id="sketch-hint">Dessine au doigt ou au stylet</span>
+        <span class="sketch-cursor" id="sketch-cursor" hidden aria-hidden="true">+</span>
+        <div class="sketch-nav" id="sketch-nav" hidden>
+          <span>✋ Navigation<br><small>1 doigt : curseur · tap : clic · 2 doigts : défiler<br>Place le curseur où tu veux dessiner : en revenant au dessin, la zone se centre dessus</small></span>
+        </div>
+      </div>
+      <div class="sketch-scroll" id="sketch-scroll" hidden aria-label="Faire défiler le document">⇕</div>
+    </div>
+
+    <div class="row" id="sketch-actions-image">
+      <button class="btn small" id="sketch-undo">Annuler</button>
+      <button class="btn small" id="sketch-clear">Effacer</button>
+      <button class="btn small accent" id="sketch-copy">Copier</button>
+      <button class="btn small accent" id="sketch-paste">Coller</button>
+    </div>
+    <div class="row" id="sketch-actions-direct" hidden>
+      <button class="btn nav-toggle" id="sketch-nav-toggle">✋ Navigation</button>
+      <button class="btn small" id="sketch-undo-direct">Annuler</button>
+      <button class="btn small" id="sketch-clear-direct">Vider l'aperçu</button>
+    </div>
+  </main>
+
+  <!-- ===== Clips & Switch ===== -->
+  <main class="view clips-view" id="view-clips" hidden>
+    <div class="segmented">
+      <button class="active" data-sub="clipboard">Presse-papiers</button>
+      <button data-sub="switch">Fenêtres &amp; apps</button>
+    </div>
+
+    <section class="sub" id="sub-clipboard">
+      <div class="toolbar">
+        <input type="search" id="clip-search" placeholder="Rechercher…" autocomplete="off">
+        <button class="btn small" id="clip-pause">Pause</button>
+      </div>
+      <p class="banner" id="clip-paused-banner" hidden>Capture en pause : les nouvelles copies ne sont pas enregistrées.</p>
+      <div class="scroll-area">
+        <ul class="list" id="clip-list"></ul>
+        <p class="empty" id="clip-empty">Copie du texte sur le PC : il apparaîtra ici.</p>
+      </div>
+      <p class="hint-line">Tap : coller au curseur du PC · appui long : épingler / supprimer</p>
+    </section>
+
+    <section class="sub" id="sub-switch" hidden>
+      <div class="scroll-area">
+        <div class="row">
+          <button class="btn small" data-shortcut="alt_tab">Alt+Tab</button>
+          <button class="btn small" data-shortcut="task_view">Vue tâches</button>
+          <button class="btn small" data-shortcut="desktop">Bureau</button>
+        </div>
+
+        <h3>Lanceurs</h3>
+        <div class="launchers" id="launchers"></div>
+        <p class="empty" id="launchers-empty" hidden>Aucun lanceur : ajoute-les dans config.local.json sur le PC.</p>
+
+        <h3>Fenêtres ouvertes <button class="icon-btn small" id="win-refresh" aria-label="Rafraîchir">↻</button></h3>
+        <ul class="list" id="win-list"></ul>
+        <p class="empty" id="win-empty" hidden>Aucune fenêtre.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== Clavier de l'iPhone → PC (tous les onglets) ===== -->
+  <div class="kbd-bar" id="kbd-bar" hidden>
+    <div class="kbd-row">
+      <textarea id="kbd-input" rows="1" aria-label="Taper sur le PC"
+                autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"
+                enterkeyhint="enter" inputmode="text"></textarea>
+      <span class="kbd-label">Tape : chaque caractère part au PC</span>
+      <button class="icon-btn small" id="kbd-close" aria-label="Fermer le clavier">✕</button>
+    </div>
+    <div class="row kbd-keys">
+      <button class="btn small" data-kbd-key="tab">⇥ Tab</button>
+      <button class="btn small" data-kbd-key="left" aria-label="Gauche">←</button>
+      <button class="btn small" data-kbd-key="up" aria-label="Haut">↑</button>
+      <button class="btn small" data-kbd-key="down" aria-label="Bas">↓</button>
+      <button class="btn small" data-kbd-key="right" aria-label="Droite">→</button>
+      <button class="btn small" data-kbd-key="escape">Échap</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="clip-actions">
+    <form method="dialog">
+      <p class="preview" id="clip-act-preview"></p>
+      <button class="btn accent" value="paste">Coller au curseur</button>
+      <button class="btn" value="pin" id="clip-act-pin">Épingler</button>
+      <button class="btn danger" value="delete">Supprimer</button>
+      <button class="btn" value="cancel">Annuler</button>
+    </form>
+  </dialog>
+
+  <dialog id="settings">
+    <form method="dialog">
+      <h2>Réglages</h2>
+      <label>Sensibilité du pointeur <output id="out-sens"></output>
+        <input type="range" id="set-sens" min="0.4" max="3" step="0.1">
+      </label>
+      <label>Vitesse de défilement <output id="out-scroll"></output>
+        <input type="range" id="set-scroll" min="0.3" max="3" step="0.1">
+      </label>
+      <label class="check">
+        <input type="checkbox" id="set-natural"> Défilement naturel (comme un écran tactile)
+      </label>
+      <label class="check">
+        <input type="checkbox" id="set-haptic"> Vibration au clic (Android)
+      </label>
+      <button class="btn accent" value="close">Fermer</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="v/__V__/js/main.js"></script>
+</body>
+</html>
