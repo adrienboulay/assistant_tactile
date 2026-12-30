@@ -80,6 +80,16 @@ const TAP_MAX_MS = 220;
 const TAP_MAX_PX = 8;
 const DOUBLE_TAP_MS = 280;
 
+function spawnRipple(pad, clientX, clientY, kind = "left") {
+  const rect = pad.getBoundingClientRect();
+  const dot = document.createElement("span");
+  dot.className = kind === "right" ? "pad-ripple right" : "pad-ripple";
+  dot.style.left = `${clientX - rect.left}px`;
+  dot.style.top = `${clientY - rect.top}px`;
+  pad.append(dot);
+  setTimeout(() => dot.remove(), 380);
+}
+
 /** Gestes du trackpad (déplacer, taps, glisser, défilement 2 doigts avec inertie) sur un
  *  élément quelconque : le Pad, ou la toile du Croquis en mode Navigation. */
 export function attachTrackpad(pad) {
@@ -145,6 +155,7 @@ export function attachTrackpad(pad) {
       if (Math.hypot(e.clientX - gesture.sx, e.clientY - gesture.sy) > TAP_MAX_PX) gesture.moved = true;
       if (gesture.moved) {
         gesture.scrolled = true;
+        pad.classList.add("scrolling");
         queueScrollFromFinger(dx, dy);
         padVel.add(dx, dy, e.timeStamp);
       }
@@ -172,16 +183,19 @@ export function attachTrackpad(pad) {
       lastTap.t = 0; // double-tap sans mouvement = double-clic
     } else if (isTap && gesture.maxPointers === 1) {
       send({ t: "click", button: "left" });
+      spawnRipple(pad, e.clientX, e.clientY, "left");
       haptic();
       lastTap = { t: now, x: e.clientX, y: e.clientY };
     } else if (isTap && gesture.maxPointers >= 2) {
       send({ t: "click", button: "right" });
+      spawnRipple(pad, e.clientX, e.clientY, "right");
       haptic();
       lastTap.t = 0;
     } else if (gesture.scrolled && !cancelled) {
       const [vx, vy] = gesture.pendingInertia || padVel.release(e.timeStamp);
       inertia.start(vx, vy);
     }
+    pad.classList.remove("scrolling");
     gesture = null;
   }
   pad.addEventListener("pointerup", (e) => end(e, false));

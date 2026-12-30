@@ -18,6 +18,9 @@ const MAX_BATCH = 64;
 const MAX_ERASE_POINTS = 2000;
 
 let canvas, ctx;
+let cacheCanvas, cacheCtx, cacheDirty = true;
+const BG_MODES = [["blank", "Uni"], ["lined", "Lignes"], ["grid", "Grille"]];
+let bgMode = "blank";
 // Un calque par mode : on retrouve son dessin en revenant au mode.
 const layers = { image: { strokes: [], undo: [] }, direct: { strokes: [], undo: [] } };
 let mode = "image";
@@ -38,6 +41,7 @@ let flushScheduled = false;
 try {
   mode = localStorage.getItem("at.sketch.mode") || "image";
   zoneSize = localStorage.getItem("at.sketch.zone") || "m";
+  bgMode = localStorage.getItem("at.sketch.bg") || "blank";
 } catch (_) {}
 const layer = () => layers[mode];
 const activeTool = () => (mode === "image" ? imageTool : directTool);
@@ -45,6 +49,7 @@ function persist() {
   try {
     localStorage.setItem("at.sketch.mode", mode);
     localStorage.setItem("at.sketch.zone", zoneSize);
+    localStorage.setItem("at.sketch.bg", bgMode);
   } catch (_) {}
 }
 
@@ -106,12 +111,46 @@ function drawLasso() {
   ctx.restore();
 }
 
+function drawBackground(c, cssW, cssH) {
+  c.fillStyle = "#ffffff";
+  c.fillRect(0, 0, cssW, cssH);
+  if (bgMode === "blank") return;
+  c.save();
+  c.strokeStyle = "rgba(47, 111, 228, 0.14)";
+  c.lineWidth = 1;
+  const step = 28;
+  c.beginPath();
+  for (let y = step; y < cssH; y += step) { c.moveTo(0, y + 0.5); c.lineTo(cssW, y + 0.5); }
+  if (bgMode === "grid") {
+    for (let x = step; x < cssW; x += step) { c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, cssH); }
+  }
+  c.stroke();
+  c.restore();
+}
+
+function rebuildCache() {
+  if (!cacheCanvas) { cacheCanvas = document.createElement("canvas"); cacheCtx = cacheCanvas.getContext("2d"); }
+  if (cacheCanvas.width !== canvas.width || cacheCanvas.height !== canvas.height) {
+    cacheCanvas.width = canvas.width;
+    cacheCanvas.height = canvas.height;
+  }
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = canvas.width / dpr, cssH = canvas.height / dpr;
+  cacheCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawBackground(cacheCtx, cssW, cssH);
+  const committed = current ? layer().strokes.slice(0, -1) : layer().strokes;
+  for (const s of committed) drawStroke(cacheCtx, s);
+  cacheDirty = false;
+}
+
 function redraw() {
   const dpr = window.devicePixelRatio || 1;
+  if (cacheDirty) rebuildCache();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(cacheCanvas, 0, 0);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  for (const s of layer().strokes) drawStroke(ctx, s);
+  if (current) drawStroke(ctx, current.stroke);
   drawLasso();
   $("#sketch-hint").hidden = layer().strokes.length > 0 || !!lasso;
 }
@@ -124,6 +163,7 @@ function resize() {
   if (w === canvas.width && h === canvas.height) { redraw(); return; }
   canvas.width = w;
   canvas.height = h;
+  cacheDirty = true;
   zoneReady = false; // proportions changées : la zone du PC sera recalculée au prochain trait
   redraw();
 }
@@ -227,6 +267,14 @@ function initDrawing() {
     if (lasso && e.pointerId === lasso.id) { finishLasso(); return; }
     if (!current || e.pointerId !== current.id) return;
     if (mode === "direct") directUp();
+    // Fige le trait terminé dans le tampon hors-écran (évite de tout redessiner).
+    if (!cacheDirty && cacheCtx) {
+      const dpr = window.devicePixelRatio || 1;
+      cacheCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawStroke(cacheCtx, current.stroke);
+    } else {
+      cacheDirty = true;
+    }
     layer().undo.push({ type: "stroke" });
     current = null;
   };
@@ -289,6 +337,7 @@ function finishLasso() {
     lay.strokes = lay.strokes.filter((s) => !gone.has(s));
   }
   haptic(20);
+  cacheDirty = true;
   redraw();
 }
 
@@ -307,6 +356,8 @@ function renderTools() {
   $("#sketch-lasso-img").classList.toggle("active", imageTool === "lasso");
   document.querySelectorAll("[data-direct-tool]").forEach((b) => b.classList.toggle("active", b.dataset.directTool === directTool));
   $("#sketch-size").textContent = `Taille ${ZONE_SIZES.find(([k]) => k === zoneSize)[1]}`;
+  const bgBtn = $("#sketch-bg");
+  if (bgBtn) bgBtn.textContent = BG_MODES.find(([k]) => k === bgMode)?.[1] || "Uni";
   const nav = direct && navigating;
   $("#sketch-nav").hidden = !nav;
   $("#sketch-scroll").hidden = !direct;            // barre de défilement du document
@@ -325,6 +376,7 @@ function setMode(m) {
   abortStroke();
   mode = m;
   navigating = false;
+  cacheDirty = true;
   persist();
   renderTools();
   redraw();
@@ -337,6 +389,7 @@ function undo() {
     if (!isConnected()) { toast("Pas connecté au PC"); return; }
     send({ t: "shortcut", name: "undo" });
     lay.strokes.pop();
+    cacheDirty = true;
     redraw();
     haptic();
     return;
@@ -345,6 +398,7 @@ function undo() {
   if (!last) { toast("Rien à annuler", 900); return; }
   if (last.type === "stroke") lay.strokes.pop();
   else if (last.type === "clear") lay.strokes = last.prev;
+  cacheDirty = true;
   redraw();
 }
 
@@ -358,6 +412,7 @@ function clear() {
     toast("Aperçu vidé (le dessin reste sur le PC)", 1500);
   }
   lay.strokes = [];
+  cacheDirty = true;
   redraw();
 }
 
@@ -398,6 +453,17 @@ function initTools() {
   });
   $("#sketch-eraser").addEventListener("click", () => { eraser = !eraser; imageTool = "draw"; renderTools(); });
   $("#sketch-lasso-img").addEventListener("click", () => { imageTool = imageTool === "lasso" ? "draw" : "lasso"; renderTools(); });
+  const bgBtn = $("#sketch-bg");
+  if (bgBtn) {
+    bgBtn.addEventListener("click", () => {
+      const i = BG_MODES.findIndex(([k]) => k === bgMode);
+      bgMode = BG_MODES[(i + 1) % BG_MODES.length][0];
+      persist();
+      cacheDirty = true;
+      renderTools();
+      redraw();
+    });
+  }
   document.querySelectorAll("[data-sketch-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.sketchMode)));
   document.querySelectorAll("[data-direct-tool]").forEach((b) => b.addEventListener("click", () => {
     abortStroke();
@@ -436,19 +502,30 @@ function initTools() {
 
 /* ---------- Réponses du PC (mode Direct) ---------- */
 function confirmApp(app) {
-  if (window.confirm(`« ${app} » n'est pas une application de dessin reconnue.\nDessiner quand même dedans ?`)) {
-    send({ t: "ink_allow" });
-    toast("Autorisé : redessine ton trait", 1500);
-  }
+  const dlg = $("#ink-confirm");
+  if (!dlg) return;
+  $("#ink-confirm-text").textContent = `« ${app} » n'est pas une application de dessin reconnue. Dessiner quand même dedans ?`;
+  dlg.returnValue = "";
+  dlg.showModal();
 }
 
 function initPcReplies() {
+  const dlg = $("#ink-confirm");
+  if (dlg) {
+    dlg.addEventListener("close", () => {
+      if (dlg.returnValue === "allow") {
+        send({ t: "ink_allow" });
+        toast("Autorisé : redessine ton trait", 1500);
+      }
+    });
+  }
   on("ink_zone", (msg) => {
     toast(`Zone placée au curseur (${msg.app})`, 1300);
     if (!msg.allowed) confirmApp(msg.app);
   });
   on("ink_refused", (msg) => {
     layer().strokes.pop();
+    cacheDirty = true;
     redraw();
     confirmApp(msg.app);
   });

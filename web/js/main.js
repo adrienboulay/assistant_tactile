@@ -4,32 +4,61 @@ import { on, send, start } from "./connection.js";
 import { initKeyboard } from "./keyboard.js";
 import { initMaths } from "./maths.js";
 import { initPad } from "./pad.js";
-import { initSettingsDialog } from "./settings.js";
+import { initSettingsDialog, settings } from "./settings.js";
 import { initSketch } from "./sketch.js";
 import { initTabs } from "./tabs.js";
 import { $, haptic, toast } from "./ui.js";
 
 const SHORTCUT_LABELS = {
-  copy: "Copié", paste: "Collé", undo: "Annulé", screenshot: "Capture d'écran",
-  alt_tab: "Alt+Tab", desktop: "Bureau", task_view: "Vue des tâches",
+  copy: "Copié", paste: "Collé", undo: "Annulé", redo: "Rétabli",
+  screenshot: "Capture d'écran", alt_tab: "Alt+Tab", desktop: "Bureau",
+  task_view: "Vue des tâches", save: "Enregistré", find: "Rechercher",
+  close_tab: "Onglet fermé", reopen_tab: "Onglet rouvert", select_all: "Tout sélectionné",
+  present_start: "Diaporama", present_black: "Écran noir",
+  vol_up: "Volume +", vol_down: "Volume −", vol_mute: "Muet", media_play_pause: "Lecture / Pause",
 };
 
-// Tous les boutons [data-shortcut], quel que soit l'onglet.
-document.querySelectorAll("[data-shortcut]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const name = btn.dataset.shortcut;
-    send({ t: "shortcut", name });
-    haptic();
-    toast(SHORTCUT_LABELS[name] || name, 900);
-  });
+// Délégation globale pour tous les boutons [data-shortcut], y compris ceux ajoutés dynamiquement.
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest?.("[data-shortcut]");
+  if (!btn) return;
+  const name = btn.dataset.shortcut;
+  send({ t: "shortcut", name });
+  haptic();
+  toast(SHORTCUT_LABELS[name] || name, 900);
 });
 
-$("#btn-fullscreen").addEventListener("click", () => {
-  const root = document.documentElement;
-  if (document.fullscreenElement) document.exitFullscreen?.();
-  else if (root.requestFullscreen) root.requestFullscreen().catch(() => toast("Plein écran indisponible"));
-  else toast("Plein écran non supporté par ce navigateur");
-});
+const fsBtn = $("#btn-fullscreen");
+if (!document.documentElement.requestFullscreen) {
+  fsBtn.hidden = true;
+} else {
+  fsBtn.addEventListener("click", () => {
+    const root = document.documentElement;
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else root.requestFullscreen().catch(() => toast("Plein écran indisponible"));
+  });
+}
+
+// Wake Lock : empêche l'écran du téléphone de s'éteindre pendant l'utilisation.
+let wakeLock = null;
+async function syncWakeLock() {
+  if (!("wakeLock" in navigator)) return;
+  if (!settings.wakeLock || document.visibilityState !== "visible") {
+    if (wakeLock) {
+      try { await wakeLock.release(); } catch (_) {}
+      wakeLock = null;
+    }
+    return;
+  }
+  if (wakeLock) return;
+  try {
+    wakeLock = await navigator.wakeLock.request("screen");
+    wakeLock.addEventListener("release", () => { wakeLock = null; });
+  } catch (_) {
+    wakeLock = null;
+  }
+}
+document.addEventListener("visibilitychange", syncWakeLock);
 
 // Pas de menu contextuel / sélection lors d'un appui long.
 document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -49,11 +78,12 @@ on("notice", (msg) => toast(msg.msg, 2500));
   });
 })();
 
-initSettingsDialog();
+initSettingsDialog({ onWakeLockChange: syncWakeLock, onToast: toast });
 initPad();
 initKeyboard();
 initMaths();
 initSketch();
 initClips();
 initTabs();
+syncWakeLock();
 start();
