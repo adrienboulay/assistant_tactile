@@ -497,6 +497,7 @@ function initTools() {
   $("#sketch-clear-direct").addEventListener("click", clear);
   $("#sketch-copy").addEventListener("click", () => sendImage("copy"));
   $("#sketch-paste").addEventListener("click", () => sendImage("paste"));
+  initAiDialog();
   renderTools();
 }
 
@@ -590,6 +591,84 @@ async function sendImage(sendMode) {
   } finally {
     sending = false;
   }
+}
+
+function initAiDialog() {
+  const openBtn = $("#sketch-ai");
+  const dlg = $("#ai-dialog");
+  if (!openBtn || !dlg) return;
+  const out = $("#ai-result-text");
+  const row = $("#ai-insert-row");
+  const btnPrimary = $("#ai-insert-primary");
+  const btnAlt = $("#ai-insert-alt");
+  const btnCopy = $("#ai-copy-result");
+  let primaryText = "", altText = "";
+
+  openBtn.addEventListener("click", () => {
+    if (!layers.image.strokes.length) { toast("Dessine d'abord quelque chose", 1200); return; }
+    out.textContent = "Choisis un mode pour analyser ton croquis.";
+    row.hidden = true;
+    dlg.showModal();
+  });
+
+  async function run(aiMode) {
+    const blob = await exportPng();
+    if (!blob) return;
+    out.textContent = "Analyse en cours…";
+    row.hidden = true;
+    try {
+      const res = await fetch(`${getBaseUrl()}/api/ai/transcribe?mode=${aiMode}`, {
+        method: "POST",
+        headers: { "Content-Type": "image/png", "X-Token": getToken() },
+        body: blob,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        out.textContent = data.error || `Erreur (${res.status})`;
+        return;
+      }
+      const r = data.result || {};
+      if (aiMode === "diagram") {
+        primaryText = r.mermaid || r.svg || r.summary || "";
+        altText = r.svg && r.svg !== primaryText ? r.svg : (r.summary || "");
+        btnPrimary.textContent = r.mermaid ? "Insérer Mermaid" : "Insérer";
+        btnAlt.textContent = r.svg && r.svg !== primaryText ? "Insérer SVG" : "Insérer résumé";
+      } else {
+        primaryText = r.latex || r.unicode || r.text || "";
+        altText = r.unicode && r.unicode !== primaryText ? r.unicode : (r.text || "");
+        btnPrimary.textContent = r.latex ? "Insérer LaTeX" : "Insérer";
+        btnAlt.textContent = r.unicode && r.unicode !== primaryText ? "Insérer Unicode" : "Insérer texte";
+      }
+      out.textContent = primaryText || JSON.stringify(r);
+      btnAlt.hidden = !altText || altText === primaryText;
+      row.hidden = !primaryText;
+    } catch (_) {
+      out.textContent = "PC injoignable";
+    }
+  }
+
+  $("#ai-run-math")?.addEventListener("click", () => run("math"));
+  $("#ai-run-diagram")?.addEventListener("click", () => run("diagram"));
+  btnPrimary?.addEventListener("click", () => {
+    if (!primaryText) return;
+    send({ t: "insert", text: primaryText, left: 0 });
+    haptic();
+    toast("Inséré au curseur du PC", 1200);
+    dlg.close();
+  });
+  btnAlt?.addEventListener("click", () => {
+    if (!altText) return;
+    send({ t: "insert", text: altText, left: 0 });
+    haptic();
+    toast("Variante insérée", 1200);
+    dlg.close();
+  });
+  btnCopy?.addEventListener("click", () => {
+    if (!primaryText) return;
+    send({ t: "clip_copy", text: primaryText });
+    haptic();
+    toast("Copié dans le presse-papiers du PC", 1200);
+  });
 }
 
 export function initSketch() {

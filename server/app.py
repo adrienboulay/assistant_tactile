@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import banner, images, network
+from . import ai, banner, images, network
 from .config import ALLOWED_PAD_SHORTCUTS, Config
 from .discovery import Announcer
 from .hub import Hub
@@ -195,6 +195,36 @@ def create_app(token: str, backend: InputBackend, config: Config, port: int,
             return JSONResponse({"ok": False, "error": "Image trop lourde"}, status_code=413)
         status, body = await hub.receive_image(data, mode, allow_any=any)
         return JSONResponse(body, status_code=status)
+
+    @app.get("/api/ai/status")
+    async def ai_status(request: Request) -> JSONResponse:
+        err = check_http_auth(request, request.headers.get("x-token") or request.query_params.get("k", ""))
+        if err:
+            return err
+        return JSONResponse({
+            "configured": ai.is_configured(config.ai),
+            "provider": config.ai.get("provider", "gemini"),
+        })
+
+    @app.post("/api/ai/transcribe")
+    async def ai_transcribe(request: Request, mode: str = "math") -> JSONResponse:
+        """Transcription manuscrite (math/texte) ou schéma (diagram) via la clé BYOK de l'utilisateur."""
+        err = check_http_auth(request, request.headers.get("x-token", ""))
+        if err:
+            return err
+        if mode not in ("math", "diagram"):
+            return JSONResponse({"ok": False, "error": "Mode inconnu"}, status_code=400)
+        if not ai.is_configured(config.ai):
+            return JSONResponse({"ok": False, "error": "IA non configurée sur /connexion"}, status_code=400)
+        try:
+            data = await read_body_limited(request, images.MAX_BYTES)
+        except BodyTooLarge:
+            return JSONResponse({"ok": False, "error": "Image trop lourde"}, status_code=413)
+        try:
+            result = await asyncio.to_thread(ai.transcribe_image, data, mode, dict(config.ai))
+        except ai.AIError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=502)
+        return JSONResponse({"ok": True, "mode": mode, "result": result})
 
     @app.get("/api/where")
     async def where(request: Request) -> JSONResponse:

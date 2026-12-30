@@ -163,6 +163,7 @@
     <div class="row" id="sketch-actions-image">
       <button class="btn small" id="sketch-undo">Annuler</button>
       <button class="btn small" id="sketch-clear">Effacer</button>
+      <button class="btn small" id="sketch-ai" title="Transcrire via IA (BYOK)">✨ IA</button>
       <button class="btn small accent" id="sketch-copy">Copier</button>
       <button class="btn small accent" id="sketch-paste">Coller</button>
     </div>
@@ -258,6 +259,23 @@
       <p class="preview" id="ink-confirm-text"></p>
       <button class="btn accent" value="allow">Autoriser cette session</button>
       <button class="btn" value="cancel">Annuler</button>
+    </form>
+  </dialog>
+
+  <dialog id="ai-dialog">
+    <form method="dialog">
+      <h2>✨ Transcription IA (BYOK)</h2>
+      <div class="row">
+        <button class="btn small accent" type="button" id="ai-run-math">Formule / Texte</button>
+        <button class="btn small accent" type="button" id="ai-run-diagram">Schéma (Mermaid)</button>
+      </div>
+      <p class="preview" id="ai-result-text">Choisis un mode pour analyser ton croquis.</p>
+      <div class="row" id="ai-insert-row" hidden>
+        <button class="btn small accent" type="button" id="ai-insert-primary">Insérer au curseur</button>
+        <button class="btn small" type="button" id="ai-insert-alt">Insérer variante</button>
+        <button class="btn small" type="button" id="ai-copy-result">Copier</button>
+      </div>
+      <button class="btn" value="close">Fermer</button>
     </form>
   </dialog>
 
