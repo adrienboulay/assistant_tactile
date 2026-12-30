@@ -43,3 +43,15 @@ def test_unreadable_config_is_not_overwritten(tmp_path):
     cfg = Config(tmp_path)
     cfg.set_pinned(["x"])
     assert path.read_text(encoding="utf-8") == "{ cassé"
+
+
+def test_shortcuts_and_ai_config(tmp_path):
+    cfg = Config(tmp_path)
+    saved = cfg.set_shortcuts(["save", "find", "invalid_one", "save"])
+    assert saved == ["save", "find"]
+    pub = cfg.set_ai({"provider": "openai", "model": "gpt-4o-mini", "api_key": "sk-secret"})
+    assert pub == {"provider": "openai", "model": "gpt-4o-mini", "base_url": "", "has_api_key": True}
+    assert "api_key" not in pub
+    reloaded = Config(tmp_path)
+    assert reloaded.shortcuts == ["save", "find"]
+    assert reloaded.ai["api_key"] == "sk-secret"

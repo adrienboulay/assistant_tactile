@@ -51,7 +51,7 @@
 
   <!-- ===== Pad & Scroll ===== -->
   <main class="view pad-view" id="view-pad">
-    <div class="pad-row">
+    <div class="pad-row" id="pad-area">
       <div class="trackpad" id="trackpad">
         <span class="hint">1 doigt : déplacer · tap : clic<br>2 doigts : scroll · tap 2 doigts : clic droit<br>double-tap maintenu : glisser</span>
       </div>
@@ -60,12 +60,30 @@
       </div>
     </div>
 
-    <div class="row">
-      <button class="btn" id="btn-left">Clic G</button>
-      <button class="btn" id="btn-right">Clic D</button>
+    <div class="present-panel" id="present-panel" hidden>
+      <div class="present-timer">
+        <span id="present-clock">00:00</span>
+        <button class="btn small" id="present-timer-toggle">Démarrer</button>
+        <button class="btn small" id="present-timer-reset">↻</button>
+      </div>
+      <div class="row present-nav">
+        <button class="btn big" data-key-btn="left">← Précédent</button>
+        <button class="btn big accent" data-key-btn="right">Suivant →</button>
+      </div>
+      <div class="row">
+        <button class="btn small" data-shortcut="present_start">F5 Diaporama</button>
+        <button class="btn small" data-shortcut="present_black">Écran noir</button>
+        <button class="btn small" data-key-btn="escape">Échap</button>
+      </div>
     </div>
 
-    <div class="row">
+    <div class="row" id="pad-mouse-row">
+      <button class="btn" id="btn-left">Clic G</button>
+      <button class="btn" id="btn-right">Clic D</button>
+      <button class="btn small present-btn" id="btn-present" title="Mode Présentation">Présentation</button>
+    </div>
+
+    <div class="row pad-shortcuts" id="pad-shortcuts">
       <button class="btn accent" data-shortcut="copy">Copier</button>
       <button class="btn accent" data-shortcut="paste">Coller</button>
       <button class="btn accent" data-shortcut="undo">Annuler</button>
@@ -163,6 +181,15 @@
     </div>
 
     <section class="sub" id="sub-clipboard">
+      <div class="send-box">
+        <input type="text" id="clip-send-text" placeholder="Envoyer texte du téléphone vers le PC…" autocomplete="off">
+        <button class="btn small accent" id="clip-send-paste" title="Coller au curseur du PC">Coller</button>
+        <button class="btn small" id="clip-send-copy" title="Copier dans le presse-papiers du PC">Copier</button>
+        <label class="btn small photo-btn" title="Envoyer une photo (tableau, feuille…) vers le PC">
+          Photo
+          <input type="file" id="clip-photo-input" accept="image/*" hidden>
+        </label>
+      </div>
       <div class="toolbar">
         <input type="search" id="clip-search" placeholder="Rechercher…" autocomplete="off">
         <button class="btn small" id="clip-pause">Pause</button>

@@ -178,8 +178,8 @@ def create_app(token: str, backend: InputBackend, config: Config, port: int,
         return JSONResponse({"ok": True})
 
     @app.post("/api/image")
-    async def receive_image(request: Request, mode: str = "copy") -> JSONResponse:
-        """Croquis du téléphone (PNG) → presse-papiers image du PC."""
+    async def receive_image(request: Request, mode: str = "copy", any: bool = False) -> JSONResponse:
+        """Croquis (PNG) ou photo téléphone (PNG/JPEG/WEBP si any=1) → presse-papiers image du PC."""
         err = check_http_auth(request, request.headers.get("x-token", ""))
         if err:
             return err
@@ -193,7 +193,7 @@ def create_app(token: str, backend: InputBackend, config: Config, port: int,
             data = await read_body_limited(request, images.MAX_BYTES)
         except BodyTooLarge:
             return JSONResponse({"ok": False, "error": "Image trop lourde"}, status_code=413)
-        status, body = await hub.receive_image(data, mode)
+        status, body = await hub.receive_image(data, mode, allow_any=any)
         return JSONResponse(body, status_code=status)
 
     @app.get("/api/where")

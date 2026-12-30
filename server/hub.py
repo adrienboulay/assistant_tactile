@@ -68,6 +68,7 @@ class Hub:
         await conn.send(self.clips.wire())
         await conn.send({"t": "launchers", "items": launchers.public(self.config.launchers)})
         await conn.send({"t": "addresses", "items": self.addresses})
+        await conn.send({"t": "shortcuts", "items": self.config.shortcuts})
 
     def disconnect(self, conn: Connection) -> None:
         self.connections.discard(conn)
@@ -90,6 +91,12 @@ class Hub:
 
     async def broadcast_clips(self) -> None:
         await self.broadcast(self.clips.wire())
+
+    async def broadcast_launchers(self) -> None:
+        await self.broadcast({"t": "launchers", "items": launchers.public(self.config.launchers)})
+
+    async def broadcast_shortcuts(self) -> None:
+        await self.broadcast({"t": "shortcuts", "items": self.config.shortcuts})
 
     async def set_addresses(self, addresses: list[dict]) -> None:
         self.addresses = addresses
@@ -135,6 +142,8 @@ class Hub:
             await self.clips.set_paused(args["on"])
         elif name == "insert":
             await self.clips.insert_text(args["text"], args["left"])
+        elif name == "clip_copy":
+            await self.clips.copy_text(args["text"])
         elif name == "script":
             info = windows.foreground()
             shortcut = targets.script_shortcut(args["kind"], info)
@@ -218,14 +227,14 @@ class Hub:
             else:
                 await ink.erase_async(args["strokes"])
 
-    # ---------- Images (croquis) ----------
-    async def receive_image(self, data: bytes, mode: str) -> tuple[int, dict]:
-        """PNG du téléphone → presse-papiers image du PC (collé au curseur si mode="paste").
+    # ---------- Images (croquis / photos) ----------
+    async def receive_image(self, data: bytes, mode: str, *, allow_any: bool = False) -> tuple[int, dict]:
+        """Image du téléphone → presse-papiers image du PC (collée au curseur si mode="paste").
         Retourne (code HTTP, réponse) ; utilisable par n'importe quel transport."""
         if mode not in ("copy", "paste"):
             return 400, {"ok": False, "error": "Mode inconnu"}
         try:
-            formats = await asyncio.to_thread(images.png_to_formats, data)
+            formats = await asyncio.to_thread(images.image_to_formats, data, allow_any=allow_any)
         except images.InvalidImage as exc:
             return 400, {"ok": False, "error": str(exc)}
         if mode == "paste":

@@ -63,6 +63,8 @@ def test_insert_command():
     assert protocol.parse_command({"t": "insert", "text": "α"}) == ("insert", {"text": "α", "left": 0})
     assert protocol.parse_command({"t": "insert", "text": "\\frac{}{}", "left": 3}) == (
         "insert", {"text": "\\frac{}{}", "left": 3})
+    assert protocol.parse_command({"t": "clip_copy", "text": "bonjour"}) == ("clip_copy", {"text": "bonjour"})
+    assert protocol.parse_command({"t": "clip_copy", "text": ""}) is None
     for msg in [{"t": "insert", "text": ""}, {"t": "insert", "text": "x" * 10_001},
                 {"t": "insert", "text": 5}, {"t": "insert", "text": "a", "left": 50}]:
         assert protocol.parse_command(msg) is None, msg

@@ -75,6 +75,12 @@ class ClipService:
     async def copy_image(self, formats: clipboard.Snapshot) -> None:
         await self.paster.copy(formats)
 
+    async def copy_text(self, text: str) -> None:
+        """Dépose du texte envoyé depuis le téléphone dans le presse-papiers du PC et l'historise."""
+        await self.paster.copy(clipboard.text_formats(text))
+        if self.history.add(text):
+            await self.on_change()
+
     async def set_pinned(self, clip_id: int, on: bool) -> None:
         if self.history.set_pinned(clip_id, on):
             self.config.set_pinned(self.history.pinned_texts())

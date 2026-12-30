@@ -10,7 +10,10 @@ from typing import Literal
 
 Button = Literal["left", "right"]
 Shortcut = Literal[
-    "copy", "paste", "undo", "screenshot", "alt_tab", "desktop", "task_view",
+    "copy", "paste", "undo", "redo", "screenshot", "alt_tab", "desktop", "task_view",
+    "save", "find", "close_tab", "reopen_tab", "select_all",
+    "present_start", "present_black",
+    "vol_up", "vol_down", "vol_mute", "media_play_pause",
     "sup_office", "sub_office", "equation_office", "sup_gdocs", "sub_gdocs", "sup_lo", "sub_lo",
     "highlight_office",
 ]

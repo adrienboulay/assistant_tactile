@@ -33,6 +33,14 @@ def test_non_png_rejected():
         images.png_to_formats(png_bytes(fmt="JPEG"))
 
 
+def test_photo_allows_jpeg_and_resizes():
+    jpg = png_bytes(size=(3000, 1500), fmt="JPEG")
+    formats = dict(images.image_to_formats(jpg, allow_any=True))
+    assert set(formats) == {CF_DIB, CF_PNG}
+    out = Image.open(BytesIO(formats[CF_PNG]))
+    assert max(out.size) <= images.PHOTO_MAX_SIDE
+
+
 def test_oversized_rejected():
     with pytest.raises(images.InvalidImage):
         images.png_to_formats(png_bytes(size=(images.MAX_SIDE + 1, 2)))

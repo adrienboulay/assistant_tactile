@@ -1,7 +1,15 @@
-// Onglet « Pad & Scroll » : trackpad, bande de défilement, boutons souris.
-import { send } from "./connection.js";
+// Onglet « Pad & Scroll » : trackpad, bande de défilement, boutons souris, raccourcis & présentation.
+import { on, send } from "./connection.js";
 import { settings } from "./settings.js";
-import { $, haptic } from "./ui.js";
+import { $, el, haptic, toast } from "./ui.js";
+
+const SHORTCUT_BTN_LABELS = {
+  copy: "Copier", paste: "Coller", undo: "Annuler", redo: "Rétablir",
+  screenshot: "Capture", save: "Sauver", find: "Chercher",
+  close_tab: "Fermer onglet", reopen_tab: "Rouvrir", select_all: "Tout sél.",
+  alt_tab: "Alt+Tab", desktop: "Bureau", task_view: "Tâches",
+  vol_up: "Vol +", vol_down: "Vol −", vol_mute: "Muet", media_play_pause: "Play/Pause",
+};
 
 /* ---------- Envoi groupé par frame (≈60 msg/s max) ---------- */
 let pendMoveX = 0, pendMoveY = 0, pendScrollX = 0, pendScrollY = 0;
@@ -265,8 +273,74 @@ function initMouseButtons() {
   });
 }
 
+function renderPadShortcuts(items) {
+  const row = $("#pad-shortcuts");
+  if (!row || !Array.isArray(items) || !items.length) return;
+  row.replaceChildren(
+    ...items.map((name) => {
+      const b = el("button", "btn accent", SHORTCUT_BTN_LABELS[name] || name);
+      b.dataset.shortcut = name;
+      return b;
+    })
+  );
+}
+
+function initPresentation() {
+  const btn = $("#btn-present");
+  const panel = $("#present-panel");
+  const padArea = $("#pad-area");
+  const btnLeft = $("#btn-left");
+  const btnRight = $("#btn-right");
+  const clockEl = $("#present-clock");
+  const toggleBtn = $("#present-timer-toggle");
+  const resetBtn = $("#present-timer-reset");
+  if (!btn || !panel) return;
+
+  let active = false;
+  let elapsed = 0;
+  let timer = 0;
+  const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+  btn.addEventListener("click", () => {
+    active = !active;
+    panel.hidden = !active;
+    padArea.hidden = active;
+    btnLeft.hidden = active;
+    btnRight.hidden = active;
+    btn.classList.toggle("active", active);
+    btn.textContent = active ? "Quitter présentation" : "Présentation";
+    haptic();
+  });
+
+  panel.addEventListener("click", (e) => {
+    const kb = e.target.closest("[data-key-btn]");
+    if (!kb) return;
+    send({ t: "key", name: kb.dataset.keyBtn });
+    haptic();
+  });
+
+  toggleBtn.addEventListener("click", () => {
+    if (timer) {
+      clearInterval(timer);
+      timer = 0;
+      toggleBtn.textContent = "Reprendre";
+    } else {
+      timer = setInterval(() => { elapsed++; clockEl.textContent = fmt(elapsed); }, 1000);
+      toggleBtn.textContent = "Pause";
+    }
+  });
+  resetBtn.addEventListener("click", () => {
+    if (timer) { clearInterval(timer); timer = 0; }
+    elapsed = 0;
+    clockEl.textContent = "00:00";
+    toggleBtn.textContent = "Démarrer";
+  });
+}
+
 export function initPad() {
   attachTrackpad($("#trackpad"));
   attachScrollStrip($("#scrollstrip"));
   initMouseButtons();
+  initPresentation();
+  on("shortcuts", (msg) => renderPadShortcuts(msg.items));
 }

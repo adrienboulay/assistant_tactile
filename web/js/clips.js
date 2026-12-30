@@ -1,5 +1,5 @@
-// Onglet « Clips » : historique du presse-papiers du PC + fenêtres et lanceurs.
-import { isConnected, on, send } from "./connection.js";
+// Onglet « Clips » : historique du presse-papiers du PC + envoi texte/photo + fenêtres et lanceurs.
+import { getBaseUrl, getToken, isConnected, on, send } from "./connection.js";
 import { $, el, haptic, toast } from "./ui.js";
 
 const LONG_PRESS_MS = 500;
@@ -147,8 +147,53 @@ function initSwitch() {
   $("#win-refresh").addEventListener("click", () => send({ t: "windows_get" }));
 }
 
+function initSendToPc() {
+  const input = $("#clip-send-text");
+  const btnPaste = $("#clip-send-paste");
+  const btnCopy = $("#clip-send-copy");
+  const photoInput = $("#clip-photo-input");
+  if (!input || !btnPaste || !btnCopy || !photoInput) return;
+
+  function sendText(mode) {
+    const text = input.value;
+    if (!text) { toast("Écris d'abord du texte", 1200); return; }
+    if (!isConnected()) { toast("Pas connecté au PC"); return; }
+    send(mode === "paste" ? { t: "insert", text, left: 0 } : { t: "clip_copy", text });
+    input.value = "";
+    haptic();
+    toast(mode === "paste" ? "Texte collé sur le PC" : "Texte copié sur le PC", 1200);
+  }
+
+  btnPaste.addEventListener("click", () => sendText("paste"));
+  btnCopy.addEventListener("click", () => sendText("copy"));
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); sendText("paste"); }
+  });
+
+  photoInput.addEventListener("change", async () => {
+    const file = photoInput.files?.[0];
+    photoInput.value = "";
+    if (!file) return;
+    if (!isConnected()) { toast("Pas connecté au PC"); return; }
+    toast("Envoi de la photo…", 1800);
+    try {
+      const res = await fetch(`${getBaseUrl()}/api/image?mode=paste&any=1`, {
+        method: "POST",
+        headers: { "Content-Type": file.type || "application/octet-stream", "X-Token": getToken() },
+        body: file,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) { haptic(); toast("Photo collée au curseur du PC", 1800); }
+      else toast(data.error || `Échec (${res.status})`, 2500);
+    } catch (_) {
+      toast("PC injoignable", 2000);
+    }
+  });
+}
+
 export function initClips() {
   document.querySelectorAll("[data-sub]").forEach((b) => b.addEventListener("click", () => showSub(b.dataset.sub)));
+  initSendToPc();
   initClipList();
   initActions();
   initSwitch();

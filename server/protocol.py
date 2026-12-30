@@ -23,7 +23,12 @@ BUTTONS = {"left", "right"}
 # Raccourcis que le téléphone peut demander directement. Ceux propres à un logiciel
 # (exposant Word, etc.) n'y sont pas : le PC les choisit selon la fenêtre active (commande
 # « script »), sinon Ctrl+= zoomerait un navigateur par exemple.
-SHORTCUTS = {"copy", "paste", "undo", "screenshot", "alt_tab", "desktop", "task_view"}
+SHORTCUTS = {
+    "copy", "paste", "undo", "redo", "screenshot", "alt_tab", "desktop", "task_view",
+    "save", "find", "close_tab", "reopen_tab", "select_all",
+    "present_start", "present_black",
+    "vol_up", "vol_down", "vol_mute", "media_play_pause",
+}
 MAX_TYPE = 500  # caractères tapés au clavier par message
 KEYS = {"left", "right", "up", "down", "backspace", "delete", "enter", "space", "tab", "home", "end", "escape"}
 MAX_REPEAT = 20
@@ -151,6 +156,12 @@ def parse_command(msg: Any) -> Optional[Command]:
         if not isinstance(text, str) or not 0 < len(text) <= MAX_INSERT or left is None:
             return None
         return t, {"text": text, "left": left}
+
+    if t == "clip_copy":
+        text = msg.get("text")
+        if not isinstance(text, str) or not 0 < len(text) <= MAX_INSERT:
+            return None
+        return t, {"text": text}
 
     # ---------- Dessin en direct ----------
     if t in ("ink_up", "ink_cancel", "ink_allow"):
