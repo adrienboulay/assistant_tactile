@@ -10,14 +10,16 @@ Zéro cloud, zéro compte, zéro abonnement, aucune application à télécharger
 
 | Fonctionnalité | Windows 10/11 | macOS | Linux |
 | --- | :---: | :---: | :---: |
-| Serveur local + mDNS (`.local`) + QR | ✅ Complet | ✅ Complet | ✅ Complet |
-| Pad & Scroll, clics, raccourcis | ✅ Complet | ✅ Complet* | ✅ Complet* |
-| Clavier mobile en direct & onglet Maths | ✅ Complet | ✅ Partiel (sans détection auto de fenêtre) | ✅ Partiel |
-| Croquis mode **Image** (copier/coller PNG) | ✅ Complet | ⚠️ Texte seul dans le presse-papiers | ❌ Stub |
+| Serveur local + Tailscale / mDNS (`.local`) + QR | ✅ Complet | ✅ Complet | ✅ Complet |
+| Pad & Scroll, clics, raccourcis, mode Présentation | ✅ Complet | ✅ Complet* | ✅ Complet* |
+| Clavier mobile en direct & onglet Maths | ✅ Complet | ✅ Complet (`NSWorkspace`) | ✅ Partiel |
+| Croquis mode **Image** + Photo téléphone → PC | ✅ Complet | ✅ Complet (`NSPasteboard`) | ❌ Stub |
 | Croquis mode **En direct** (stylet virtuel & surligneur Word) | ✅ Complet | ❌ Windows uniquement | ❌ Windows uniquement |
-| Historique du presse-papiers (texte) | ✅ Complet | ✅ Via `pbpaste`/`pbcopy` | ❌ Stub |
+| Historique du presse-papiers (texte + confidentialité) | ✅ Complet | ✅ Complet (`NSPasteboard`) | ❌ Stub |
+| Transcription IA (BYOK : Gemini / OpenAI / Ollama / Anthropic) | ✅ Complet | ✅ Complet | ✅ Complet |
 | Sélecteur de fenêtres actives | ✅ Complet | ❌ Stub | ❌ Stub |
 | Lanceurs (URL, app, dossier) | ✅ Complet | ✅ Via `open` | ✅ Via `xdg-open` |
+| Icône System Tray (`--background`) | ✅ (`pystray`) | — | — |
 
 \* Sous macOS, autorise le terminal / Python dans *Réglages Système › Confidentialité et sécurité › Accessibilité* pour l'injection souris/clavier.
 
@@ -68,6 +70,7 @@ Le script crée `.venv` automatiquement (via `uv` s'il est installé, sinon `pyt
 | `--open` | Ouvre automatiquement la page « Connecter mon téléphone » |
 | `--background` | Lancement discret sans console, journal dans `assistant_tactile.log` |
 | `--no-announce` | Désactive l'annonce mDNS `.local` (utile pour les tests) |
+| `--no-tray` | Désactive l'icône de la zone de notification Windows |
 
 Le terminal affiche le QR code, le nom fixe `.local` et les adresses IP de secours ; il se réactualise automatiquement lors des changements de réseau.
 
@@ -90,7 +93,7 @@ Le terminal affiche le QR code, le nom fixe `.local` et les adresses IP de secou
 - Le PC s'annonce sous un **nom fixe** `<nom-du-pc>-tactile.local` (Bonjour / mDNS, natif sur iPhone) et conserve un **jeton fixe** dans `config.local.json`.
 - Téléphone et PC doivent partager un réseau : **même Wi-Fi**, ou PC connecté au **partage de connexion de l'iPhone**.
 - Si le PC change de réseau, l'iPhone bascule automatiquement sur les autres adresses connues (et la page `/api/where` fournit directement l'IP courante pour éviter les délais de résolution `.local`).
-- **Sécurité** : le jeton protège toutes les routes sensibles (`/ws`, `/api/image`, `/api/clientlog`), la page `/connexion` et `/api/pairing` ne sont accessibles qu'en local (`127.0.0.1` / `::1`), et le pare-feu Windows n'autorise que `LocalSubnet` et Tailscale (`100.64.0.0/10`).
+- **Sécurité** : le jeton protège toutes les routes sensibles (`/ws`, `/api/image`, `/api/clientlog`, `/api/where`, `/api/ai/*`), un **rate-limiter par IP** bloque les tentatives répétées (`429` / `4429`), les lectures HTTP/WebSocket sont bornées (protection chunked DoS), le jeton `?k=` est nettoyé de l'URL en mode PWA installée, la console `/connexion` et l'API de configuration ne sont accessibles qu'en local (`127.0.0.1` / `::1`) avec gestion des sessions actives et régénération du jeton, et le pare-feu Windows n'autorise que `LocalSubnet` et Tailscale (`100.64.0.0/10`).
 
 ### Partage de connexion iPhone (fac, train, Wi-Fi public…)
 
@@ -114,6 +117,8 @@ Le terminal affiche le QR code, le nom fixe `.local` et les adresses IP de secou
 | Copier / Coller / Annuler | tap | `Ctrl+C`/`Cmd+C`, `Ctrl+V`/`Cmd+V`, `Ctrl+Z`/`Cmd+Z` |
 | Capture | tap | Outil Capture d'écran (`Win+Shift+S` sous Windows) |
 
+Fonctionnalités ajoutées : **raccourcis rapides personnalisables** (depuis `/connexion`), **mode Présentation** (Précédent / Suivant, `F5`, `Échap`, Écran noir, chrono intégré), **feedback tactile visuel** (ripple au tap), **Wake Lock** (empêche l'écran du téléphone de s'éteindre), **thèmes Clair / Sombre / Auto** et **icônes SVG**.
+
 ### 2. Onglet Maths
 Trois modes : **Texte** (Unicode + raccourci exposant/indice adapté à l'app active), **Équation** (format linéaire Word/OneNote & Google Docs, tapé directement sans toucher au presse-papiers) et **LaTeX** (Overleaf, Markdown…).
 
@@ -126,11 +131,12 @@ Trois modes : **Texte** (Unicode + raccourci exposant/indice adapté à l'app ac
 Le bouton `⌨` ouvre le clavier mobile : chaque caractère part immédiatement au curseur du PC (correction automatique neutralisée), avec une barre dédiée pour **Tab**, les **flèches** et **Échap**.
 
 ### 4. Onglet Croquis
-- **Mode Image** : dessin au doigt ou au stylet (pression gérée, rejet de paume), 4 couleurs, 3 épaisseurs, gomme, lasso **◌ Entourer**, annulation, export PNG recadré (**Copier** ou **Coller** au curseur).
-- **Mode En direct sur le PC (Windows 10 1809+ / 11)** : stylet virtuel natif (`Synthetic Pointer`) avec pression, surligneur intelligent dans Word (COM), gomme lasso et mode **✋ Navigation** (la toile devient un trackpad). La zone est centrée sur le curseur et flashée visuellement à l'écran.
+- **Mode Image** : dessin au doigt ou au stylet (pression gérée, rejet de paume, canvas tampon hors-écran), fond d'aperçu **Uni / Lignes / Grille** (non exporté), 4 couleurs, 3 épaisseurs, gomme, lasso **◌ Entourer**, annulation, export PNG recadré (**Copier** ou **Coller** au curseur), et **✨ IA (BYOK)** pour transcrire une formule/texte en **LaTeX / Unicode** ou un schéma en **Mermaid / SVG**.
+- **Mode En direct sur le PC (Windows 10 1809+ / 11)** : stylet virtuel natif (`Synthetic Pointer`) avec pression, surligneur intelligent dans Word (COM exécuté hors boucle asyncio), gomme lasso, confirmation par `<dialog>` stylisée et mode **✋ Navigation** (la toile devient un trackpad). La zone est centrée sur le curseur et flashée visuellement à l'écran.
 
 ### 5. Onglet Clips & Switch
-- **Presse-papiers** : historique des 50 derniers textes copiés (ignorant les entrées confidentielles des gestionnaires de mots de passe sous Windows), recherche, épinglage persistant, bouton **Pause**, collage sans écraser le presse-papiers courant.
+- **Envoyer vers le PC** : envoi direct de texte (Coller / Copier) ou de **photo** (JPEG/PNG/WEBP redimensionnée automatiquement) depuis le téléphone vers le PC.
+- **Presse-papiers** : historique des 50 derniers textes copiés (ignorant les entrées confidentielles des gestionnaires de mots de passe sous Windows et macOS), recherche, épinglage persistant, bouton **Pause**, collage sans écraser le presse-papiers courant.
 - **Fenêtres & apps** : `Alt+Tab`, `Vue tâches`, `Bureau`, lanceurs personnalisés (libellés seuls exposés au téléphone), liste des fenêtres ouvertes (Windows).
 
 ---
@@ -206,7 +212,11 @@ Voir [`ARCHITECTURE.md`](ARCHITECTURE.md) pour la vision produit et les contrain
 - [x] **Étape 1 — Socle Réseau & Pad/Scroll** : serveur local, mDNS `.local`, QR, WebSocket temps réel, trackpad, scroll à inertie, raccourcis.
 - [x] **Étape 2 — Presse-papiers Multi-Éléments & Switcher d'Apps** : historique synchronisé, épingles, pause, détection confidentialité (Windows), lanceurs et fenêtres.
 - [x] **Étape 3 — Maths, Symboles & Croquis** : clavier maths 3 modes avec structures imbricables, clavier mobile en direct, croquis image et stylet virtuel natif Windows (pression + surligneur Word).
-- [ ] **Étape 4 — Transcription & Schémas par IA (BYOK)** : envoi d'un tracé manuscrit ou schéma vers un LLM multimodal avec la clé API de l'utilisateur (texte propre / LaTeX / SVG ou Mermaid).
+- [x] **Étape 4 — Transcription & Schémas par IA (BYOK)** : envoi d'un tracé manuscrit ou schéma vers Gemini / OpenAI (ou Ollama local) / Anthropic avec la clé API de l'utilisateur (texte propre / LaTeX / Unicode / Mermaid / SVG).
+
+## Tests & CI
+
+La suite comprend **58 tests** (`pytest -v`) exécutés automatiquement via GitHub Actions sur `ubuntu-latest` et `windows-latest` ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)).
 
 ---
 
