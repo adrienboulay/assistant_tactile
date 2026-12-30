@@ -121,6 +121,16 @@ class InkSession:
             ctx, self._highlight = self._highlight, None
             self.highlight_end(ctx)  # le nouveau trait devient un surligneur
 
+    async def up_async(self) -> None:
+        """Variante non bloquante : la transformation COM du surligneur Word tourne dans un thread."""
+        if self._active is None:
+            return
+        self._active.up()
+        self._active = None
+        if self._highlight is not None:
+            ctx, self._highlight = self._highlight, None
+            await asyncio.to_thread(self.highlight_end, ctx)
+
     def cancel(self) -> None:
         """Relève le stylet/la souris (déconnexion, changement d'outil…)."""
         if self._active is not None:

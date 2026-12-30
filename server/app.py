@@ -20,12 +20,17 @@ from .config import Config
 from .discovery import Announcer
 from .hub import Hub
 from .input_backend import InputBackend
+from .security import BodyTooLarge, RateLimiter, is_weak_token, read_body_limited
 from .transport import WebSocketConnection
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
 PAGES_DIR = Path(__file__).resolve().parent / "pages"
 CLOSE_UNAUTHORIZED = 4401
+CLOSE_RATE_LIMITED = 4429
+MAX_CONNECTIONS = 5
+MAX_WS_MSG = 256 * 1024
+TOKEN_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 NETWORK_POLL = 3  # s
 LOCAL_CLIENTS = {"127.0.0.1", "::1"}
 
@@ -65,7 +70,12 @@ def create_app(token: str, backend: InputBackend, config: Config, port: int,
                announce: bool = True, show_banner: bool = True) -> FastAPI:
     hub = Hub(backend, config)
     announcer = Announcer(network.local_name(), port) if announce else None
+    auth = {"token": token}
+    limiter = RateLimiter()
     state = {"local_host": None, "tailscale_host": None, "addresses": []}
+
+    def _new_token(length: int = 12) -> str:
+        return "".join(secrets.choice(TOKEN_ALPHABET) for _ in range(length))
 
     async def refresh_network(ips: list[str], first: bool, ts_host: str | None = None) -> None:
         state["addresses"] = network.addresses(ips)  # d'abord : /api/where doit répondre tout de suite
@@ -77,7 +87,7 @@ def create_app(token: str, backend: InputBackend, config: Config, port: int,
             ok = False
         state["local_host"] = announcer.hostname if ok else None
         if show_banner:
-            banner.print_banner(port, token, state["local_host"], state["addresses"],
+            banner.print_banner(port, auth["token"], state["local_host"], state["addresses"],
                                 title="Assistant tactile" if first else "Nouveau réseau détecté",
                                 tailscale_host=ts_host)
         await hub.set_addresses(banner.addresses_for_phone(
@@ -119,7 +129,7 @@ def create_app(token: str, backend: InputBackend, config: Config, port: int,
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     # Le croquis peut être envoyé à une adresse de secours (IP) alors que la page vient du
     # nom .local : on autorise ces envois croisés, toujours protégés par le jeton.
-    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["POST"],
+    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"],
                        allow_headers=["Content-Type", "X-Token"])
 
     @app.middleware("http")
@@ -134,40 +144,66 @@ def create_app(token: str, backend: InputBackend, config: Config, port: int,
                      request.url.path, response.status_code)
         return response
 
-    @app.post("/api/clientlog")
-    async def client_log(request: Request) -> JSONResponse:
-        """Erreurs et échecs de connexion remontés par la page du téléphone (diagnostic)."""
-        if not authorized(request.headers.get("x-token", "")):
-            return JSONResponse({"ok": False}, status_code=401)
-        body = (await request.body())[:1000].decode("utf-8", "replace")
-        host = request.client.host if request.client else "?"
-        log.info("[téléphone %s] signale : %s", host, body)
-        return JSONResponse({"ok": True})
+    def _client_host(conn) -> str:
+        return conn.client.host if conn.client else "?"
 
     def authorized(given: str) -> bool:
-        return secrets.compare_digest(given.encode(), token.encode())
+        return secrets.compare_digest(given.encode(), auth["token"].encode())
+
+    def check_http_auth(request: Request, given: str) -> JSONResponse | None:
+        host = _client_host(request)
+        if limiter.is_blocked(host):
+            return JSONResponse({"ok": False, "error": "Trop de tentatives, réessaie plus tard"}, status_code=429)
+        if not authorized(given):
+            limiter.record_failure(host)
+            return JSONResponse({"ok": False, "error": "Non autorisé"}, status_code=401)
+        limiter.record_success(host)
+        return None
 
     def is_local(request: Request) -> bool:
         return bool(request.client) and request.client.host in LOCAL_CLIENTS
 
+    @app.post("/api/clientlog")
+    async def client_log(request: Request) -> JSONResponse:
+        """Erreurs et échecs de connexion remontés par la page du téléphone (diagnostic)."""
+        err = check_http_auth(request, request.headers.get("x-token", ""))
+        if err:
+            return err
+        try:
+            raw = await read_body_limited(request, 2048)
+        except BodyTooLarge:
+            raw = b""
+        body = raw[:1000].decode("utf-8", "replace")
+        log.info("[téléphone %s] signale : %s", _client_host(request), body)
+        return JSONResponse({"ok": True})
+
     @app.post("/api/image")
     async def receive_image(request: Request, mode: str = "copy") -> JSONResponse:
         """Croquis du téléphone (PNG) → presse-papiers image du PC."""
-        if not authorized(request.headers.get("x-token", "")):
-            return JSONResponse({"ok": False, "error": "Non autorisé"}, status_code=401)
+        err = check_http_auth(request, request.headers.get("x-token", ""))
+        if err:
+            return err
         try:
             declared = int(request.headers.get("content-length") or 0)
         except ValueError:
             declared = images.MAX_BYTES + 1
         if declared > images.MAX_BYTES:
             return JSONResponse({"ok": False, "error": "Image trop lourde"}, status_code=413)
-        status, body = await hub.receive_image(await request.body(), mode)
+        try:
+            data = await read_body_limited(request, images.MAX_BYTES)
+        except BodyTooLarge:
+            return JSONResponse({"ok": False, "error": "Image trop lourde"}, status_code=413)
+        status, body = await hub.receive_image(data, mode)
         return JSONResponse(body, status_code=status)
 
     @app.get("/api/where")
-    async def where() -> JSONResponse:
+    async def where(request: Request) -> JSONResponse:
         """Adresses IP actuelles du PC. La page, ouverte via le nom « .local » (dont la résolution
         par l'iPhone peut prendre plusieurs secondes), s'y connecte ensuite directement par IP."""
+        given = request.headers.get("x-token") or request.query_params.get("k", "")
+        err = check_http_auth(request, given)
+        if err:
+            return err
         return JSONResponse({"ips": [a["ip"] for a in state["addresses"]], "port": port})
 
     # ---------- Page « Connecter mon téléphone » : uniquement depuis le PC lui-même ----------
@@ -183,10 +219,11 @@ def create_app(token: str, backend: InputBackend, config: Config, port: int,
             return JSONResponse({"error": "Page disponible uniquement sur le PC"}, status_code=403)
         ts_host = state["tailscale_host"]
         local_host = state["local_host"]
-        ts_url = banner.phone_url(ts_host, port, token) if ts_host else None
-        local_url = banner.phone_url(local_host, port, token) if local_host else None
+        tok = auth["token"]
+        ts_url = banner.phone_url(ts_host, port, tok) if ts_host else None
+        local_url = banner.phone_url(local_host, port, tok) if local_host else None
         main = ts_url or local_url
-        ips = [{"label": a["label"], "url": banner.phone_url(a["ip"], port, token)} for a in state["addresses"]]
+        ips = [{"label": a["label"], "url": banner.phone_url(a["ip"], port, tok)} for a in state["addresses"]]
         first = main or (ips[0]["url"] if ips else None)
         return JSONResponse({
             "main_url": main,
@@ -196,22 +233,57 @@ def create_app(token: str, backend: InputBackend, config: Config, port: int,
             "qr_main": _qr_svg(first) if first else None,
             "qr_ips": [_qr_svg(i["url"]) for i in ips],
             "connected": len(hub.connections),
+            "clients": [c.label for c in hub.connections],
+            "weak_token": is_weak_token(tok),
         })
+
+    @app.post("/api/clients/disconnect")
+    async def disconnect_clients(request: Request) -> JSONResponse:
+        if not is_local(request):
+            return JSONResponse({"error": "Page disponible uniquement sur le PC"}, status_code=403)
+        count = await hub.disconnect_all(code=1000)
+        return JSONResponse({"ok": True, "disconnected": count})
+
+    @app.post("/api/token/regenerate")
+    async def regenerate_token(request: Request) -> JSONResponse:
+        if not is_local(request):
+            return JSONResponse({"error": "Page disponible uniquement sur le PC"}, status_code=403)
+        new_tok = _new_token()
+        auth["token"] = new_tok
+        config.token = new_tok
+        config.save()
+        await hub.disconnect_all(code=CLOSE_UNAUTHORIZED)
+        log.info("Jeton régénéré : toutes les sessions actives ont été déconnectées.")
+        return JSONResponse({"ok": True, "token": new_tok})
 
     # ---------- Transport WebSocket ----------
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket) -> None:
+        host = _client_host(ws)
         await ws.accept()
+        if limiter.is_blocked(host):
+            log.warning("Connexion bloquée (trop de tentatives) depuis %s", host)
+            await ws.close(code=CLOSE_RATE_LIMITED)
+            return
         if not authorized(ws.query_params.get("k", "")):
+            limiter.record_failure(host)
             log.warning("Connexion refusée (jeton invalide) depuis %s : jeton reçu %r",
                         ws.client, ws.query_params.get("k", "")[:3] + "…")
             await ws.close(code=CLOSE_UNAUTHORIZED)
+            return
+        limiter.record_success(host)
+        if len(hub.connections) >= MAX_CONNECTIONS:
+            log.warning("Connexion refusée (limite de %s sessions atteinte) depuis %s", MAX_CONNECTIONS, host)
+            await ws.close(code=CLOSE_RATE_LIMITED)
             return
         conn = WebSocketConnection(ws)
         await hub.connect(conn)
         try:
             while True:
-                await hub.handle_raw(conn, await ws.receive_text())
+                raw = await ws.receive_text()
+                if len(raw) > MAX_WS_MSG:
+                    continue
+                await hub.handle_raw(conn, raw)
         except WebSocketDisconnect:
             pass
         finally:

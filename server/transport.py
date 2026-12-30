@@ -22,6 +22,9 @@ class Connection(ABC):
     async def send(self, msg: dict) -> None:
         """Envoie un message au téléphone (ne lève pas d'erreur si la connexion se ferme)."""
 
+    async def close(self, code: int = 1000) -> None:
+        """Ferme la connexion (optionnel selon le transport)."""
+
 
 class WebSocketConnection(Connection):
     def __init__(self, ws: WebSocket) -> None:
@@ -32,3 +35,7 @@ class WebSocketConnection(Connection):
     async def send(self, msg: dict) -> None:
         with suppress(Exception):  # connexion en cours de fermeture
             await self.ws.send_text(json.dumps(msg, ensure_ascii=False))
+
+    async def close(self, code: int = 1000) -> None:
+        with suppress(Exception):
+            await self.ws.close(code=code)

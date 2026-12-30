@@ -75,6 +75,15 @@ class Hub:
         self.backend.release_all()
         log.info("Téléphone déconnecté : %s", conn.label)
 
+    async def disconnect_all(self, code: int = 1000) -> int:
+        conns = list(self.connections)
+        for conn in conns:
+            self.connections.discard(conn)
+            await conn.close(code=code)
+        self.ink.cancel()
+        self.backend.release_all()
+        return len(conns)
+
     async def broadcast(self, msg: dict) -> None:
         for conn in list(self.connections):
             await conn.send(msg)
@@ -179,7 +188,7 @@ class Hub:
         if name == "ink_move":
             ink.move(args["pts"])
         elif name == "ink_up":
-            ink.up()
+            await ink.up_async()
         elif name == "ink_cancel":
             ink.cancel()
         elif name == "ink_tool":

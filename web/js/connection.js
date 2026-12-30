@@ -48,8 +48,15 @@ export function send(obj) {
 
 export const isConnected = () => !!ws && ws.readyState === WebSocket.OPEN;
 export const getToken = () => token;
+export const getCurrentHost = () => currentHost;
 /** Adresse HTTP du PC actuellement joint (peut différer de celle de la page). */
 export const getBaseUrl = () => `${location.protocol}//${currentHost}`;
+export function resetHosts() {
+  try { localStorage.removeItem("at.hosts"); } catch (_) {}
+  hosts = [location.host];
+  hostIndex = 0;
+  currentHost = location.host;
+}
 
 function sendPing() {
   const id = ++pingId;
@@ -110,6 +117,13 @@ function connect() {
     failures = 0;
     currentHost = host;
     store.set("at.token", token); // l'icône de l'écran d'accueil s'en souviendra
+    // En mode PWA installée, retirer ?k=... de l'URL visible (inutile une fois mémorisé).
+    const isStandalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+    if (isStandalone && new URLSearchParams(location.search).has("k")) {
+      const clean = new URL(location.href);
+      clean.searchParams.delete("k");
+      try { history.replaceState(null, "", clean.pathname + clean.search + clean.hash); } catch (_) {}
+    }
     showOffline(false);
     setStatus("online", "Connecté");
     sendPing();
@@ -158,7 +172,11 @@ async function preferIpAddress() {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5000);
-    const res = await fetch("/api/where", { cache: "no-store", signal: ctrl.signal });
+    const res = await fetch("/api/where", {
+      cache: "no-store",
+      headers: { "X-Token": token },
+      signal: ctrl.signal,
+    });
     clearTimeout(timer);
     const data = await res.json();
     const ipHosts = (data.ips || []).map((ip) => `${ip}:${data.port}`);
