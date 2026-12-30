@@ -1,8 +1,65 @@
+<div align="center">
+
 # Assistant tactile
 
-Utilise ton téléphone ou ta tablette comme extension tactile de ton PC : **trackpad**, **zone de défilement avec inertie**, **télécommande Copier / Coller / Annuler / Capture**, **clavier de maths** (Texte / Équation / LaTeX), **clavier mobile en direct**, **croquis & stylet natif Windows**, **historique du presse-papiers** et **sélecteur de fenêtres / lanceurs**.
+**Transforme ton téléphone ou ta tablette en extension tactile locale de ton PC.**  
+Trackpad avec inertie, clavier de maths intelligent avec reconnaissance manuscrite hors-ligne, croquis & stylet virtuel natif Windows, presse-papiers bidirectionnel et télécommande de présentation — **sans cloud, sans compte, sans abonnement et sans app à télécharger**.
 
-Zéro cloud, zéro compte, zéro abonnement, aucune application à télécharger sur le téléphone (interface web / PWA servie localement).
+[![Tests](https://github.com/adrienboulay/assistant_tactile/actions/workflows/tests.yml/badge.svg)](https://github.com/adrienboulay/assistant_tactile/actions/workflows/tests.yml)
+![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-WebSocket-009688?logo=fastapi&logoColor=white)
+![PWA](https://img.shields.io/badge/Client-PWA%20Mobile-2459C2)
+![Coût 0 €](https://img.shields.io/badge/Cloud%20%2F%20Coût-0%20€-187a42)
+
+</div>
+
+---
+
+## Pourquoi Assistant tactile ?
+
+En cours, en bibliothèque, en déplacement ou dans le train, travailler sur un PC portable sans souris ni tablette graphique crée des frictions permanentes : saisir des symboles mathématiques, annoter un document Word, faire un schéma rapide, transférer une photo du tableau ou naviguer entre ses fenêtres.
+
+**Assistant tactile** transforme l'écran que tu as déjà dans ta poche en un compagnon réactif servi directement en local par ton PC :
+
+- **Zéro infrastructure payante** : le serveur tourne sur ton PC, rien ne passe par un serveur tiers.
+- **Zéro store** : une simple PWA ajoutée à l'écran d'accueil de ton iPhone ou Android.
+- **Connexion fiable partout** : support natif de **Tailscale** (Wi-Fi, Eduroam, 4G/5G), repli **mDNS `.local`** et partage de connexion iPhone.
+- **Pensé pour la confidentialité** : jeton par défaut, anti-brute-force, anti-CSRF/DNS-rebinding, filtrage des mots de passe du presse-papiers et IA en mode **BYOK** (ta propre clé API ou Ollama en local).
+
+---
+
+## Fonctionnalités principales
+
+### 1. Pad, Scroll & Mode Présentation
+- Trackpad réactif avec accélération, tap (clic G), tap 2 doigts (clic D), double-tap maintenu (glisser-déposer), feedback visuel discret (*ripple*).
+- Défilement 2 doigts et bande dédiée `⇕` avec **inertie type iOS**.
+- **Raccourcis rapides personnalisables** (jusqu'à 12 boutons choisis depuis la console locale `/connexion` : Copier, Coller, Annuler, Rétablir, Sauver, Chercher, Onglets, Volume, Médias, Capture…).
+- **Mode Présentation** intégré : grands boutons *Précédent / Suivant*, `F5 Diaporama`, `Écran noir`, `Échap` et **chronomètre**.
+
+### 2. Onglet Maths & Reconnaissance manuscrite hors-ligne
+- **3 modes intelligents** : **Texte** (Unicode + raccourcis exposant/indice adaptés au logiciel actif), **Équation** (format linéaire Word / OneNote / Google Docs tapé directement sans écraser le presse-papiers) et **LaTeX**.
+- **Structures « calculatrice » imbricables** : exposant, indice, fraction, racine, racine n-ième, système, matrice, somme, intégrale.
+- **Reconnaissance manuscrite locale (`✍`)** : gribouille un symbole maladroitement, l'algorithme **`$P` Point-Cloud** (pur JS, **< 2 ms**, 100 % hors-ligne, ~60 symboles intégrés) propose instantanément le **top-5**. Un bouton **`+ Apprendre`** mémorise *ton* écriture en `localStorage`.
+- **Support ONNX optionnel** : charge automatiquement `models/symbols.onnx` si présent (script d'entraînement HASYv2 fourni dans [`outils/train_symbols_onnx.py`](outils/train_symbols_onnx.py)).
+- **Favoris & récents** (`★ Mes raccourcis`) + rangée d'édition `← → ⌫ ␣ ↵ ⌨` avec répétition continue au maintien.
+
+### 3. Clavier du téléphone en direct
+Disponible sur tous les onglets via l'icône `⌨` : chaque caractère tapé part immédiatement au curseur du PC (correction automatique neutralisée), avec une barre dédiée pour **Tab**, les **flèches** et **Échap**.
+
+### 4. Croquis, Stylet natif Windows & IA BYOK
+- **Mode Image** : dessin au doigt ou au stylet (pression gérée, rejet de paume, canvas tampon hors-écran fluide), fond d'aperçu **Uni / Lignes / Grille** (non exporté), 4 couleurs, 3 épaisseurs, gomme, lasso **◌ Entourer**, export PNG recadré (**Copier** ou **Coller**).
+- **Mode En direct sur le PC (Windows 10 1809+ / 11)** : stylet virtuel natif (`Synthetic Pointer`) avec pression, **surligneur intelligent dans Word** (COM exécuté hors boucle asyncio), gomme lasso, zone flashée à l'écran et mode **✋ Navigation** (la toile devient trackpad).
+- **Transcription & schémas IA (`✨ IA`, BYOK)** : convertit un croquis en **LaTeX / Unicode / texte** ou un schéma en **Mermaid / SVG** via **Gemini**, **OpenAI** (ou tout endpoint compatible type **Ollama** local / OpenRouter / Groq) ou **Anthropic**.
+
+### 5. Presse-papiers bidirectionnel & Switcher
+- **PC → Téléphone** : historique des 50 derniers textes copiés (entrées confidentielles des gestionnaires de mots de passe filtrées sous Windows et macOS), recherche, épinglage persistant, pause, collage sans écraser ton presse-papiers actuel.
+- **Téléphone → PC** : envoi direct de texte (**Coller / Copier**) et de **photos** (PNG/JPEG/WEBP, ex. tableau d'amphi, redimensionnement automatique).
+- **Fenêtres & Lanceurs** : `Alt+Tab`, `Vue tâches`, `Bureau`, sélecteur de fenêtres ouvertes (Windows) et lanceurs personnalisés (le téléphone ne voit que les libellés).
+
+### 6. Console locale `/connexion`, UX mobile & System Tray
+- **Console locale (`http://127.0.0.1:8765/connexion`)** en 3 onglets : **Connexion** (QR, statut Tailscale, clients connectés, déconnexion globale, régénération du jeton), **Lanceurs & Raccourcis**, **IA (BYOK)**.
+- **Wake Lock** (empêche l'écran du téléphone de s'éteindre), **thèmes Clair / Sombre / Auto**, **icônes SVG** et layout adapté aux **tablettes en paysage**.
+- **Icône System Tray Windows** en mode arrière-plan (`pystray`).
 
 ---
 
@@ -11,8 +68,9 @@ Zéro cloud, zéro compte, zéro abonnement, aucune application à télécharger
 | Fonctionnalité | Windows 10/11 | macOS | Linux |
 | --- | :---: | :---: | :---: |
 | Serveur local + Tailscale / mDNS (`.local`) + QR | ✅ Complet | ✅ Complet | ✅ Complet |
-| Pad & Scroll, clics, raccourcis, mode Présentation | ✅ Complet | ✅ Complet* | ✅ Complet* |
+| Pad & Scroll, clics, raccourcis, mode Présentation | ✅ Complet | ✅ Complet\* | ✅ Complet\* |
 | Clavier mobile en direct & onglet Maths | ✅ Complet | ✅ Complet (`NSWorkspace`) | ✅ Partiel |
+| Reconnaissance manuscrite `$P` (pur JS) & ONNX optionnel | ✅ Complet | ✅ Complet | ✅ Complet |
 | Croquis mode **Image** + Photo téléphone → PC | ✅ Complet | ✅ Complet (`NSPasteboard`) | ❌ Stub |
 | Croquis mode **En direct** (stylet virtuel & surligneur Word) | ✅ Complet | ❌ Windows uniquement | ❌ Windows uniquement |
 | Historique du presse-papiers (texte + confidentialité) | ✅ Complet | ✅ Complet (`NSPasteboard`) | ❌ Stub |
@@ -21,22 +79,21 @@ Zéro cloud, zéro compte, zéro abonnement, aucune application à télécharger
 | Lanceurs (URL, app, dossier) | ✅ Complet | ✅ Via `open` | ✅ Via `xdg-open` |
 | Icône System Tray (`--background`) | ✅ (`pystray`) | — | — |
 
-\* Sous macOS, autorise le terminal / Python dans *Réglages Système › Confidentialité et sécurité › Accessibilité* pour l'injection souris/clavier.
+\* Sous macOS, autorise ton terminal / Python dans *Réglages Système › Confidentialité et sécurité › Accessibilité* pour l'injection souris/clavier.
 
 ---
 
-## Installation rapide
+## Démarrage rapide
 
-### Windows (installation complète, une seule fois)
+### Windows (installation en un clic)
 
-Prérequis : Python 3.10+ ([python.org](https://www.python.org/downloads/)). L'installateur ouvre la page de téléchargement s'il manque.
+Prérequis : Python 3.10+ ([python.org](https://www.python.org/downloads/)).
 
-1. Double-clic sur **`installer.bat`**, accepte la fenêtre Windows (pare-feu limité au réseau local et à Tailscale uniquement).
-   - Crée `.venv`, installe `requirements.txt`, configure le pare-feu (TCP `8765` pour `LocalSubnet` + `100.64.0.0/10`, UDP `5353` mDNS pour `LocalSubnet`), ajoute le démarrage automatique et crée l'icône **Assistant tactile** sur le Bureau.
-2. Sur l'iPhone : scanne le QR code de la page **« Connecter mon téléphone »** qui s'ouvre, puis dans Safari : **Partager › « Sur l'écran d'accueil »**.
-3. Touche l'icône **Assistant** : elle retrouve ton PC automatiquement.
+1. Double-clic sur **`installer.bat`** (crée `.venv`, installe les dépendances, configure le pare-feu Windows pour le réseau local et Tailscale uniquement, ajoute le démarrage automatique et crée l'icône Bureau).
+2. Scanne le QR code sur **`http://127.0.0.1:8765/connexion`**, puis dans Safari / Chrome : **« Sur l'écran d'accueil »**.
+3. Touche ensuite l'icône **Assistant** : elle retrouve ton PC toute seule.
 
-**Désinstaller (Windows)** : `installer.bat /retirer` (supprime démarrage automatique, icône Bureau et règles de pare-feu), puis supprime le dossier.
+Pour désinstaller : `installer.bat /retirer`.
 
 ### macOS / Linux
 
@@ -45,21 +102,16 @@ chmod +x lancer.sh
 ./lancer.sh
 ```
 
-Le script crée `.venv` automatiquement (via `uv` s'il est installé, sinon `python3 -m venv`), installe les dépendances et démarre le serveur.
+Le script crée `.venv` automatiquement (via `uv` si disponible, sinon `python3 -m venv`), installe `requirements.txt` et démarre le serveur.
 
----
-
-## Lancement manuel & options CLI
-
-- **Windows** : double-clic sur **`lancer.bat`**
-- **Tous OS** :
+### Options CLI
 
 ```bash
 # Windows
-.\.venv\Scripts\python.exe -m server.main
+.\.venv\Scripts\python.exe -m server.main [--port 8765] [--open] [--background]
 
 # macOS / Linux
-.venv/bin/python -m server.main
+.venv/bin/python -m server.main [--port 8765] [--open]
 ```
 
 | Option | Effet |
@@ -67,164 +119,123 @@ Le script crée `.venv` automatiquement (via `uv` s'il est installé, sinon `pyt
 | `--port 9000` | Change le port d'écoute (défaut : `8765`) |
 | `--host 0.0.0.0` | Interface d'écoute (défaut : toutes) |
 | `--token monjeton` | Force un jeton (sinon celui de `config.local.json`) |
-| `--open` | Ouvre automatiquement la page « Connecter mon téléphone » |
-| `--background` | Lancement discret sans console, journal dans `assistant_tactile.log` |
-| `--no-announce` | Désactive l'annonce mDNS `.local` (utile pour les tests) |
+| `--open` | Ouvre automatiquement la console locale `/connexion` |
+| `--background` | Lancement sans console, journal dans `assistant_tactile.log` |
+| `--no-announce` | Désactive l'annonce mDNS `.local` |
 | `--no-tray` | Désactive l'icône de la zone de notification Windows |
 
-Le terminal affiche le QR code, le nom fixe `.local` et les adresses IP de secours ; il se réactualise automatiquement lors des changements de réseau.
-
 ---
 
-## Comment ça se connecte tout seul
+## Connexion partout avec Tailscale (Recommandé)
 
-### Connexion partout avec Tailscale (Recommandé)
-
-1. Installe l'application gratuite **[Tailscale](https://tailscale.com/download)** sur ton PC et sur ton téléphone (même compte personnel gratuit).
+1. Installe **[Tailscale](https://tailscale.com/download)** (gratuit) sur ton PC et sur ton téléphone avec le même compte.
 2. Active Tailscale sur les deux appareils et lance Assistant tactile.
-3. Le serveur **détecte automatiquement** ton nom MagicDNS (`<pc>.<tailnet>.ts.net`) ou ton IP Tailscale (`100.x.y.z`), l'affiche en **QR prioritaire** dans le terminal et sur `/connexion`, et exclut cette IP de l'annonce mDNS `.local`.
-4. Scanne ce QR **une seule fois**, puis ajoute l'app à l'écran d'accueil :
-   - PC sur **Eduroam / Wi-Fi public** + iPhone en **4G/5G** ? Ça se connecte en direct, sans partage de connexion.
-   - Même **Wi-Fi à la maison** ? Tailscale négocie automatiquement le chemin local (faible latence).
-   - Si une adresse tombe (changement de réseau), le téléphone bascule immédiatement vers l'autre (Tailscale ↔ LAN).
+3. Le serveur **détecte automatiquement** ton nom MagicDNS (`<pc>.<tailnet>.ts.net`) ou ton IP Tailscale (`100.x.y.z`) et l'affiche en **QR prioritaire** dans le terminal et sur `/connexion`.
+4. Ajoute cette URL **une seule fois** à l'écran d'accueil :
+   - PC sur **Eduroam / Wi-Fi public** + iPhone en **4G/5G** ? Connexion directe et chiffrée (WireGuard).
+   - Même **Wi-Fi à la maison** ? Tailscale passe en direct P2P.
+   - Si une adresse tombe, le client bascule immédiatement entre Tailscale et LAN.
 
-### Sans Tailscale (réseau local / partage de connexion)
-
-- Le PC s'annonce sous un **nom fixe** `<nom-du-pc>-tactile.local` (Bonjour / mDNS, natif sur iPhone) et conserve un **jeton fixe** dans `config.local.json`.
-- Téléphone et PC doivent partager un réseau : **même Wi-Fi**, ou PC connecté au **partage de connexion de l'iPhone**.
-- Si le PC change de réseau, l'iPhone bascule automatiquement sur les autres adresses connues (et la page `/api/where` fournit directement l'IP courante pour éviter les délais de résolution `.local`).
-- **Sécurité** : le jeton protège toutes les routes sensibles (`/ws`, `/api/image`, `/api/clientlog`, `/api/where`, `/api/ai/*`), un **rate-limiter par IP** bloque les tentatives répétées (`429` / `4429`), les lectures HTTP/WebSocket sont bornées (protection chunked DoS), le jeton `?k=` est nettoyé de l'URL en mode PWA installée, la console `/connexion` et l'API de configuration ne sont accessibles qu'en local (`127.0.0.1` / `::1`) avec gestion des sessions actives et régénération du jeton, et le pare-feu Windows n'autorise que `LocalSubnet` et Tailscale (`100.64.0.0/10`).
-
-### Partage de connexion iPhone (fac, train, Wi-Fi public…)
-
-- **En Wi-Fi** : iPhone › *Réglages › Partage de connexion* › activer ; connecte le PC au Wi-Fi de l'iPhone.
-- **Par câble USB** : sur Windows, installe une fois l'app gratuite **Apple Devices** (Microsoft Store), branche l'iPhone, touche « Faire confiance » et active le partage de connexion.
+Sans Tailscale, le serveur fonctionne aussi sur le **même Wi-Fi** (via `<nom-du-pc>-tactile.local` / mDNS) ou via le **partage de connexion iPhone** (Wi-Fi ou USB avec l'app gratuite Apple Devices sous Windows).
 
 ---
 
-## Fonctionnalités
+## Sécurité par conception
 
-### 1. Pad & Scroll
-| Zone | Geste | Action PC |
-| --- | --- | --- |
-| Trackpad | glisser 1 doigt | déplacer le curseur (accéléré) |
-| Trackpad | tap | clic gauche |
-| Trackpad | tap 2 doigts | clic droit |
-| Trackpad | double-tap maintenu | glisser-déposer |
-| Trackpad | glisser 2 doigts | défilement (avec inertie) |
-| Bande `⇕` | glisser | défilement (avec inertie) |
-| Clic G | maintenir | bouton gauche maintenu |
-| Copier / Coller / Annuler | tap | `Ctrl+C`/`Cmd+C`, `Ctrl+V`/`Cmd+V`, `Ctrl+Z`/`Cmd+Z` |
-| Capture | tap | Outil Capture d'écran (`Win+Shift+S` sous Windows) |
-
-Fonctionnalités ajoutées : **raccourcis rapides personnalisables** (depuis `/connexion`), **mode Présentation** (Précédent / Suivant, `F5`, `Échap`, Écran noir, chrono intégré), **feedback tactile visuel** (ripple au tap), **Wake Lock** (empêche l'écran du téléphone de s'éteindre), **thèmes Clair / Sombre / Auto** et **icônes SVG**.
-
-### 2. Onglet Maths
-Trois modes : **Texte** (Unicode + raccourci exposant/indice adapté à l'app active), **Équation** (format linéaire Word/OneNote & Google Docs, tapé directement sans toucher au presse-papiers) et **LaTeX** (Overleaf, Markdown…).
-
-- Structures « calculatrice » imbricables : Exposant, Indice, Fraction, Racine, Racine n-ième, Système, Matrice, Somme, Intégrale.
-- **★ Mes raccourcis** : favoris (appui long pour épingler) + derniers symboles et structures utilisés.
-- **✍ Reconnaissance manuscrite locale** : dessine un symbole maladroitement dans le mini-pad (algorithme **`$P`** en pur JS, **< 2 ms**, 100 % hors-ligne, ~60 symboles maths), choisis parmi le **top-5**, et apprends tes propres tracés (`+ Apprendre`, mémorisés en `localStorage`). Support **ONNX optionnel** si tu places un modèle `models/symbols.onnx` + `models/labels.json` entraîné via `outils/train_symbols_onnx.py`.
-- Rangée d'édition `← → ⌫ ␣ ↵ ⌨` avec répétition sur appui maintenu.
-- Sur Windows, la détection automatique de la fenêtre active sélectionne le bon raccourci (Word/OneNote/PowerPoint : `Ctrl+Maj+=`, Google Docs : `Ctrl+.`, LibreOffice : `Ctrl+Maj+P`) et bloque l'envoi dans les logiciels non reconnus.
-
-### 3. Clavier du téléphone (tous les onglets)
-Le bouton `⌨` ouvre le clavier mobile : chaque caractère part immédiatement au curseur du PC (correction automatique neutralisée), avec une barre dédiée pour **Tab**, les **flèches** et **Échap**.
-
-### 4. Onglet Croquis
-- **Mode Image** : dessin au doigt ou au stylet (pression gérée, rejet de paume, canvas tampon hors-écran), fond d'aperçu **Uni / Lignes / Grille** (non exporté), 4 couleurs, 3 épaisseurs, gomme, lasso **◌ Entourer**, annulation, export PNG recadré (**Copier** ou **Coller** au curseur), et **✨ IA (BYOK)** pour transcrire une formule/texte en **LaTeX / Unicode** ou un schéma en **Mermaid / SVG**.
-- **Mode En direct sur le PC (Windows 10 1809+ / 11)** : stylet virtuel natif (`Synthetic Pointer`) avec pression, surligneur intelligent dans Word (COM exécuté hors boucle asyncio), gomme lasso, confirmation par `<dialog>` stylisée et mode **✋ Navigation** (la toile devient un trackpad). La zone est centrée sur le curseur et flashée visuellement à l'écran.
-
-### 5. Onglet Clips & Switch
-- **Envoyer vers le PC** : envoi direct de texte (Coller / Copier) ou de **photo** (JPEG/PNG/WEBP redimensionnée automatiquement) depuis le téléphone vers le PC.
-- **Presse-papiers** : historique des 50 derniers textes copiés (ignorant les entrées confidentielles des gestionnaires de mots de passe sous Windows et macOS), recherche, épinglage persistant, bouton **Pause**, collage sans écraser le presse-papiers courant.
-- **Fenêtres & apps** : `Alt+Tab`, `Vue tâches`, `Bureau`, lanceurs personnalisés (libellés seuls exposés au téléphone), liste des fenêtres ouvertes (Windows).
+- **Authentification** : jeton aléatoire de 12 caractères généré localement et vérifié en temps constant (`secrets.compare_digest`) sur toutes les routes sensibles (`/ws`, `/api/image`, `/api/clientlog`, `/api/where`, `/api/ai/*`, `/api/symbols/*`).
+- **Protection réseau & navigateur** :
+  - **Rate-limiter par IP** borné en mémoire (`429` / `4429` après 10 échecs).
+  - **Anti-CSRF & anti-DNS-rebinding** : les routes d'administration locales (`/connexion`, `/api/pairing`, `/api/settings`, `/api/launchers`, `/api/shortcuts`, `/api/ai/config`, `/api/token/regenerate`) rejettent tout header `Host` ou `Origin` externe et n'exposent jamais `Access-Control-Allow-Origin: *`.
+  - **Lectures bornées** sur HTTP (anti-chunked DoS) et WebSocket (`ws_max_size=262144`).
+  - **Schémas d'URL filtrés** (`http://` / `https://` uniquement pour les lanceurs et `ai.base_url`).
+  - **Nettoyage de `?k=`** dans la barre d'adresse en mode PWA installée.
+- **Pare-feu Windows** limité à `LocalSubnet` et `100.64.0.0/10` (Tailscale) — rien n'est exposé sur Internet.
+- **Presse-papiers** : les copies marquées confidentielles par les gestionnaires de mots de passe (Bitwarden, 1Password, KeePass…) sont ignorées sous Windows et macOS.
+- **BYOK** : ta clé API reste dans `config.local.json` (ignoré par git) et n'est jamais envoyée au téléphone.
 
 ---
 
-## Configuration (`config.local.json`)
+## Architecture
 
-Créée automatiquement au premier lancement à la racine du projet (ignorée par git). Un modèle est disponible dans [`config.example.json`](config.example.json).
-
-```json
-{
-  "token": "change-me-or-remove-to-autogenerate",
-  "launchers": [
-    { "id": "notepad", "label": "Bloc-notes", "kind": "app", "target": "notepad.exe" },
-    { "id": "cours", "label": "Cours", "kind": "folder", "target": "%USERPROFILE%\\Documents\\Cours" },
-    { "id": "moodle", "label": "Moodle", "kind": "url", "target": "https://moodle.exemple.fr" }
-  ],
-  "pinned": []
-}
+```mermaid
+flowchart LR
+    Phone["Téléphone / Tablette (PWA)"]
+    Phone -- "WebSocket /ws (Tailscale ou LAN)" --> App["FastAPI (server/app.py)"]
+    Phone -- "HTTP POST (images, IA, symboles)" --> App
+    Phone -. "Pur JS < 2 ms ($P)" .-> Rec["recognizer.js"]
+    App --> Hub["Hub découplé (server/hub.py)"]
+    Hub --> Proto["Liste blanche (protocol.py)"]
+    Hub --> Input["InputBackend (pynput)"]
+    Hub --> OS["os_backend (Win32 / macOS / stubs)"]
+    Hub --> Clips["ClipService & Paste"]
+    Hub --> Ink["InkSession (stylet + COM async)"]
+    App --> AI["ai.py (BYOK / Ollama)"]
+    App --> ONNX["symbol_ocr.py (optionnel)"]
+    PC["Navigateur PC (127.0.0.1)"] -- "/connexion" --> App
 ```
-
-- `token` : jeton fixe (généré automatiquement s'il est absent).
-- `kind` : `app`, `folder`, ou `url` (`http://` / `https://` uniquement).
-- `pinned` : géré automatiquement par l'application.
-
----
-
-## Architecture résumée
 
 ```text
 server/
-  main.py               # Point d'entrée CLI, DPI awareness, lancement uvicorn
-  app.py                # FastAPI, WebSocket /ws, API pairing/image/where/clientlog, assets versionnés /v/<hash>/
+  main.py               # Point d'entrée CLI, DPI awareness, ws_max_size, tray
+  app.py                # FastAPI, WebSocket, APIs auth/locales, assets versionnés /v/<hash>/
   hub.py                # Cœur métier indépendant du transport (prêt pour Bluetooth LE)
   transport.py          # Abstraction Connection / WebSocketConnection
-  protocol.py           # Validation stricte en liste blanche des messages entrants
-  config.py             # Chargement/sauvegarde sûre de config.local.json
-  clips.py              # Surveillance presse-papiers + collage/insertion
-  clipboard_history.py  # Historique en mémoire + épingles persistantes
-  paste.py              # Stratégie Clipboard Swap & Paste avec verrou & restauration différée
-  images.py             # Validation et conversion PNG → DIB + PNG via Pillow
-  ink.py                # Session de dessin en direct (zone, stylet, gomme, surligneur)
-  targets.py            # Détection de la fenêtre active et des raccourcis sûrs
-  launchers.py          # Exécution multi-OS des lanceurs configurés
-  network.py            # Détection IPv4 locales et nom fixe mDNS
+  protocol.py           # Validation stricte en liste blanche
+  security.py           # RateLimiter borné, read_body_limited, is_weak_token
+  config.py             # Config personnelle (config.local.json, modèle dans config.example.json)
+  clips.py, paste.py    # Historique presse-papiers + Clipboard Swap & Paste
+  images.py             # Validation et conversion PNG/JPEG/WEBP → DIB + PNG
+  ink.py                # Dessin en direct, zone, gomme, surligneur async
+  ai.py                 # Transcription IA BYOK (Gemini / OpenAI / Ollama / Anthropic)
+  symbol_ocr.py         # Inférence ONNX optionnelle pour symboles manuscrits
+  network.py            # Détection LAN, partage iPhone et Tailscale (MagicDNS / 100.x)
   discovery.py          # Annonce Bonjour/mDNS via zeroconf
-  banner.py             # Affichage QR terminal et adresses téléphone
-  pages/connexion.html  # Page locale « Connecter mon téléphone »
+  tray.py               # Icône zone de notification Windows (pystray)
+  pages/connexion.html  # Console locale (QR, Tailscale, lanceurs, raccourcis, IA)
   input_backend/        # Abstraction clavier/souris (pynput)
-  os_backend/           # Implémentations Win32 complètes + adaptations macOS / stubs Linux
-web/                    # Client PWA vanilla JS/CSS (Pad, Maths, Croquis, Clips, Clavier)
-outils/                 # Scripts PowerShell Windows (pare-feu, raccourcis, démarrage auto)
-tests/                  # Suite pytest (44 tests)
+  os_backend/           # Win32 complet + NSPasteboard / NSWorkspace macOS + stubs Linux
+web/                    # Client PWA vanilla JS/CSS (Pad, Maths + $P, Croquis, Clips, Clavier)
+outils/                 # Scripts PowerShell Windows + entraînement ONNX HASYv2
+tests/                  # Suite pytest (62 tests, CI Ubuntu & Windows)
 ```
 
-Voir [`ARCHITECTURE.md`](ARCHITECTURE.md) pour la vision produit et les contraintes fondatrices.
+Voir [`ARCHITECTURE.md`](ARCHITECTURE.md) pour la vision produit et [`config.example.json`](config.example.json) pour le modèle de configuration.
 
 ---
-
-## Tests
-
-```bash
-# Windows
-.\.venv\Scripts\python.exe -m pytest -v
-
-# macOS / Linux
-.venv/bin/python -m pytest -v
-```
-
----
-
-## Feuille de route (cf. `ARCHITECTURE.md`)
-
-- [x] **Étape 1 — Socle Réseau & Pad/Scroll** : serveur local, mDNS `.local`, QR, WebSocket temps réel, trackpad, scroll à inertie, raccourcis.
-- [x] **Étape 2 — Presse-papiers Multi-Éléments & Switcher d'Apps** : historique synchronisé, épingles, pause, détection confidentialité (Windows), lanceurs et fenêtres.
-- [x] **Étape 3 — Maths, Symboles & Croquis** : clavier maths 3 modes avec structures imbricables, clavier mobile en direct, croquis image et stylet virtuel natif Windows (pression + surligneur Word).
-- [x] **Étape 4 — Transcription & Schémas par IA (BYOK)** : envoi d'un tracé manuscrit ou schéma vers Gemini / OpenAI (ou Ollama local) / Anthropic avec la clé API de l'utilisateur (texte propre / LaTeX / Unicode / Mermaid / SVG).
 
 ## Tests & CI
 
-La suite comprend **58 tests** (`pytest -v`) exécutés automatiquement via GitHub Actions sur `ubuntu-latest` et `windows-latest` ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)).
+```bash
+# macOS / Linux
+.venv/bin/python -m pytest -v
+
+# Windows
+.\.venv\Scripts\python.exe -m pytest -v
+```
+
+La suite comprend **62 tests** Python (exécutés automatiquement sur `ubuntu-latest` et `windows-latest` via [`.github/workflows/tests.yml`](.github/workflows/tests.yml)) ainsi que la validation syntaxique et fonctionnelle des modules JS.
 
 ---
 
-## Dépannage
+## Feuille de route
 
-- **« Non autorisé »** : le jeton a changé → rouvre la page `/connexion` sur le PC et rescanne le QR.
-- **La page ne charge pas** : vérifie que le téléphone et le PC sont sur le même réseau, que le pare-feu Windows est configuré (`installer.bat`), ou essaie une adresse IP de secours affichée dans le terminal.
-- **Le curseur ne bouge pas dans une fenêtre administrateur (Windows)** : blocage UIPI de Windows ; lance le serveur depuis un terminal administrateur si nécessaire.
+- [x] **Étape 1** — Socle réseau, mDNS `.local`, QR, WebSocket, Pad & Scroll à inertie.
+- [x] **Étape 2** — Presse-papiers multi-éléments, épingles, lanceurs & switcher de fenêtres.
+- [x] **Étape 3** — Maths 3 modes, clavier mobile en direct, croquis image & stylet virtuel Windows.
+- [x] **Étape 4** — Transcription manuscrite & schémas par IA (BYOK + Ollama local).
+- [x] **Connectivité & Finitions** — Tailscale natif, console locale `/connexion`, System Tray Windows, sécurité renforcée, reconnaissance manuscrite **`$P` hors-ligne** (+ support ONNX optionnel).
+- [ ] **Prochaine étape possible** — Transport **Bluetooth LE** (100 % hors-ligne sans réseau commun, en s'appuyant sur `server/transport.py`).
+
+---
+
+<details>
+<summary><strong>Dépannage</strong></summary>
+
+- **« Non autorisé »** : le jeton a changé → rouvre `http://127.0.0.1:8765/connexion` sur le PC et rescanne le QR.
+- **La page ne charge pas** : vérifie que Tailscale est actif sur les deux appareils (ou qu'ils partagent le même Wi-Fi), que le pare-feu Windows est configuré (`installer.bat`), ou essaie une adresse IP de secours.
+- **Le curseur ne bouge pas dans une fenêtre administrateur (Windows)** : blocage UIPI ; lance le serveur depuis un terminal administrateur si nécessaire.
 - **Rien ne se passe quand je bouge le pad (macOS)** : active l'autorisation *Accessibilité* pour ton terminal / Python.
+- **Jeton faible signalé** : clique sur **« Régénérer le jeton »** dans `/connexion`.
 - **Débogage** : consulte `assistant_tactile.log` (mode `--background`).
+
+</details>
